@@ -22,12 +22,14 @@ public class AppSettings
     public string FirewallPath { get; set; } = "";        // exe, для которого уже открыт доступ в брандмауэре
     public bool ShowDownloads { get; set; } = true;
     public List<string> Dock { get; set; } = new() { "explorer.exe", "notepad.exe", "calc.exe", "mspaint.exe", "powershell.exe", "taskmgr.exe" };
-    public string HolidayMode { get; set; } = "always";      // date | always | off
-    public bool HolidaySnowScreen { get; set; } = true;
+    public string HolidayMode { get; set; } = "date";      // date | always | off
+    public bool HolidaySnowScreen { get; set; } = false;
     public bool HolidaySnowCap { get; set; } = true;
     public string HolidayGarland { get; set; } = "Blink";    // Off | Blink | Wave | Music
     public int SnowAmount { get; set; } = 100;
     public string HolidayChar { get; set; } = "Snowman";
+    public string SeasonTheme { get; set; } = "auto";
+    public int ConfigVersion { get; set; } = 2;
     public List<string> HiddenTabs { get; set; } = new();
     public List<string> TabOrder { get; set; } = new();
     public bool ShowWeatherInPill { get; set; } = true;
@@ -63,7 +65,17 @@ public class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            {
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                if (settings.ConfigVersion < 2)
+                {
+                    settings.HolidayMode = "date";
+                    settings.HolidaySnowScreen = false;
+                    settings.ConfigVersion = 2;
+                    settings.Save();
+                }
+                return settings;
+            }
         }
         catch (Exception ex) { Log("settings load: " + ex.Message); }
         return new AppSettings();

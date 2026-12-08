@@ -38,7 +38,7 @@ public static class Theme
 
     public static Color AccentColor
     {
-        get { try { return (Color)ColorConverter.ConvertFromString(Hub.S.Accent); } catch { return Color.FromRgb(124, 92, 255); } }
+        get { try { var s = Hub.S.SeasonTheme; if (s == "auto") s = DateTime.Now.Month switch { 3 or 4 or 5 => "spring", 6 or 7 or 8 => "summer", 9 or 10 or 11 => "autumn", _ => "winter" }; var hex = s switch { "spring" => "#59C88A", "summer" => "#38A7D8", "autumn" => "#E28A45", "winter" => "#7099E8", "manual" => Hub.S.Accent, _ => Hub.S.Accent }; return (Color)ColorConverter.ConvertFromString(hex); } catch { return Color.FromRgb(124, 92, 255); } }
     }
 
     public static readonly string[] Accents = { "#7C5CFF", "#FF5C8A", "#FF9B4A", "#3DDC97", "#4DA3FF", "#F5D547", "#E0E0E0", "#FF5C5C", "#2DD4BF", "#C084FC" };

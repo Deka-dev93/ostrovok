@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
@@ -19,7 +18,6 @@ public class NotificationService
     public bool SystemAccess { get; private set; }
 
     readonly HashSet<uint> _seen = new();
-    readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(2) };
     UserNotificationListener _l;
 
     public void Push(string app, string title, string body)
@@ -43,8 +41,8 @@ public class NotificationService
             if (!SystemAccess) { AppSettings.Log("notifications: access " + access); return; }
 
             foreach (var n in await _l.GetNotificationsAsync(NotificationKinds.Toast)) _seen.Add(n.Id); // старые не показываем
-            _poll.Tick += async (_, _) => await PollAsync();
-            _poll.Start();
+            // Слушаем событие Windows вместо постоянного опроса каждые две секунды.
+            _l.NotificationChanged += async (_, _) => await PollAsync();
         }
         catch (Exception ex) { AppSettings.Log("notifications init: " + ex.Message); }
     }
@@ -66,6 +64,6 @@ public class NotificationService
                 Push(app, title, body);
             }
         }
-        catch (Exception ex) { AppSettings.Log("notifications poll: " + ex.Message); }
+        catch (Exception ex) { AppSettings.Log("notifications event: " + ex.Message); }
     }
 }

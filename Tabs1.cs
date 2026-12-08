@@ -316,34 +316,55 @@ public class MusicTab : TabPage
     }
 }
 // ═════════════ ☀️ Погода ═════════════
-public class WeatherTab : TabPage
+public sealed class WeatherTab : TabPage
 {
     readonly TextBox _city = UI.Input("Город и Enter");
-    readonly TextBlock _big = UI.Text("", 34, true), _desc = UI.Text("", 13, false, true), _info = UI.Text("", 12, false, true);
-    readonly TextBlock _sun = UI.Text("", 12, false, true), _wind = UI.Text("", 12, false, true);
+    readonly StackPanel _content = new();
+    readonly UniformGrid _tiles = new() { Columns = 3, Margin = new Thickness(-3, 5, -3, 5) };
     readonly StackPanel _hours = new() { Orientation = Orientation.Horizontal };
+    readonly TextBlock _place = UI.Text("Введите город, чтобы увидеть прогноз", 12, false, true);
+    readonly TextBlock _temperature = UI.Text("—°", 40, true);
+    readonly TextBlock _description = UI.Text("", 13, false, true);
+    readonly TextBlock _sun = UI.Text("", 11.5, false, true);
+    readonly Border _hero = new() { CornerRadius = new CornerRadius(20), Padding = new Thickness(18, 12, 18, 12), Margin = new Thickness(0, 7, 0, 2) };
 
     public WeatherTab()
     {
-        _city.Text = Hub.S.City; _city.Width = 200; _city.HorizontalAlignment = HorizontalAlignment.Left;
+        _city.Text = Hub.S.City;
+        _city.Height = 34;
         _city.KeyDown += async (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Enter) return;
-            _desc.Text = "Ищу город…";
+            _description.Text = "Ищу город…";
             if (await Hub.Weather.SetCityAsync(_city.Text)) { await Hub.Weather.RefreshAsync(); Show(); }
-            else _desc.Text = Hub.Weather.LastError.Length > 0 ? Hub.Weather.LastError : "Город не найден — попробуйте написать иначе";
+            else _description.Text = Hub.Weather.LastError.Length > 0 ? Hub.Weather.LastError : "Город не найден — попробуйте написать иначе";
         };
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        SetRow(_city, 0); Children.Add(_city);
 
-        var main = new StackPanel { Margin = new Thickness(0, 10, 0, 8) };
-        main.Children.Add(_big); main.Children.Add(_desc); main.Children.Add(_info); main.Children.Add(_wind); main.Children.Add(_sun);
-        SetRow(main, 1); Children.Add(main);
+        var search = new DockPanel();
+        var refresh = UI.Btn("Обновить", async () => { await Hub.Weather.RefreshAsync(); Show(); });
+        DockPanel.SetDock(refresh, Dock.Right);
+        search.Children.Add(refresh); search.Children.Add(_city);
+        _content.Children.Add(search);
 
-        var sv = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _hours };
-        SetRow(sv, 2); Children.Add(sv);
+        var hero = new Grid();
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel();
+        left.Children.Add(_place); left.Children.Add(_description);
+        Grid.SetColumn(left, 0); hero.Children.Add(left);
+        Grid.SetColumn(_temperature, 1); _temperature.VerticalAlignment = VerticalAlignment.Center; hero.Children.Add(_temperature);
+        _hero.Child = hero;
+        _content.Children.Add(_hero);
+        _content.Children.Add(_tiles);
+
+        var sunCard = UI.Tile(new StackPanel { Children = { _sun } }, 12, 9);
+        sunCard.Margin = new Thickness(0, 0, 0, 5);
+        _content.Children.Add(sunCard);
+        var hoursLabel = UI.Text("Ближайшие часы", 12, true); hoursLabel.Margin = new Thickness(2, 4, 0, 4);
+        _content.Children.Add(hoursLabel);
+        _content.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _hours });
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _content };
+        Children.Add(scroll);
     }
 
     public override void OnShown()
@@ -353,33 +374,70 @@ public class WeatherTab : TabPage
         Show();
     }
 
+    static Border Metric(string glyph, string title, string value, string color)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = UI.Text(glyph, 15, true); icon.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+        icon.Margin = new Thickness(0, 0, 6, 0); line.Children.Add(icon);
+        line.Children.Add(UI.Text(title, 10.5, false, true));
+        var body = new StackPanel(); body.Children.Add(line);
+        var valueText = UI.Text(value, 16, true); valueText.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(valueText);
+        var tile = UI.Tile(body, 9, 8); tile.Margin = new Thickness(3);
+        return tile;
+    }
+
     static string Compass(double d) => new[] { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" }[(int)Math.Round(d / 45.0) % 8];
+
+    Brush Sky(int code)
+    {
+        var colors = code switch
+        {
+            0 or 1 => ("#FF5798E5", "#FF294B84"),
+            2 or 3 => ("#FF667D9E", "#FF293A57"),
+            45 or 48 => ("#FF7F8998", "#FF404A5A"),
+            >= 51 and <= 82 => ("#FF4C8EB7", "#FF203C61"),
+            _ => ("#FF6876A8", "#FF33354F")
+        };
+        var brush = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(colors.Item1), (Color)ColorConverter.ConvertFromString(colors.Item2), 90);
+        brush.Freeze();
+        return brush;
+    }
 
     void Show()
     {
         var w = Hub.Weather.Last;
         if (w == null)
         {
-            _big.Text = "";
-            _desc.Text = Hub.Weather.LastError.Length > 0 ? Hub.Weather.LastError + ". Нажмите Enter, чтобы повторить."
-                       : string.IsNullOrEmpty(Hub.S.City) ? "Введите город и нажмите Enter" : "Загружаю погоду…";
-            _desc.TextWrapping = TextWrapping.Wrap; _desc.TextTrimming = TextTrimming.None;
+            _place.Text = "Погода по вашему городу";
+            _temperature.Text = "—°";
+            _description.Text = Hub.Weather.LastError.Length > 0 ? Hub.Weather.LastError : string.IsNullOrEmpty(Hub.S.City) ? "Введите город и нажмите Enter" : "Загружаю прогноз…";
+            _description.TextWrapping = TextWrapping.Wrap;
             return;
         }
-        _big.Text = $"{w.Icon} {Math.Round(w.Temp)}°";
-        _desc.Text = $"{w.City} · {w.Description}";
-        _info.Text = $"Ощущается как {Math.Round(w.Feels)}° · влажность {Math.Round(w.Humidity)}% · {Math.Round(w.Pressure)} мм рт. ст. · УФ {w.Uv:0.#}";
-        _wind.Text = $"Ветер {w.WindSpeed:0.#} м/с, {Compass(w.WindDir)} · осадки {w.Precip:0.#} мм";
-        _sun.Text = $"🌅 {w.Sunrise}   🌇 {w.Sunset}";
+
+        _place.Text = w.City;
+        _temperature.Text = $"{w.Icon} {Math.Round(w.Temp)}°";
+        _description.Text = w.Description;
+        _hero.Background = Sky(w.Code);
+        _sun.Text = $"Восход {w.Sunrise}     ·     Закат {w.Sunset}";
+        _tiles.Children.Clear();
+        _tiles.Children.Add(Metric("◉", "Ощущается", $"{Math.Round(w.Feels)}°", "#FFFFB56B"));
+        _tiles.Children.Add(Metric("↗", "Ветер", $"{w.WindSpeed:0.#} м/с {Compass(w.WindDir)}", "#FF91D6FF"));
+        _tiles.Children.Add(Metric("◌", "Влажность", $"{Math.Round(w.Humidity)}%", "#FF79D2F2"));
+        _tiles.Children.Add(Metric("◍", "Давление", $"{Math.Round(w.Pressure)} мм", "#FFC0ABFF"));
+        _tiles.Children.Add(Metric("☂", "Осадки сейчас", $"{w.Precip:0.#} мм", "#FF86B5FF"));
+        _tiles.Children.Add(Metric("☀", "УФ сегодня", $"{w.Uv:0.#}", "#FFFFD573"));
+
         _hours.Children.Clear();
         foreach (var h in w.Hours)
         {
-            var s = new StackPanel { Width = 58, HorizontalAlignment = HorizontalAlignment.Center };
-            s.Children.Add(UI.Text(h.Time, 11, false, true));
-            s.Children.Add(UI.Text(WeatherService.IconFor(h.Code, true), 18));
-            s.Children.Add(UI.Text($"{Math.Round(h.Temp)}°", 13, true));
-            s.Children.Add(UI.Text($"{Math.Round(h.Precip)}%", 10.5, false, true));
-            _hours.Children.Add(UI.Card(s, 6));
+            var card = new StackPanel { Width = 60, HorizontalAlignment = HorizontalAlignment.Center };
+            card.Children.Add(UI.Text(h.Time, 10.5, false, true));
+            card.Children.Add(UI.Text(WeatherService.IconFor(h.Code, true), 18));
+            card.Children.Add(UI.Text($"{Math.Round(h.Temp)}°", 13, true));
+            card.Children.Add(UI.Text($"{Math.Round(h.Precip)}%", 10, false, true));
+            var tile = UI.Tile(card, 6, 6); tile.Margin = new Thickness(3);
+            _hours.Children.Add(tile);
         }
     }
 }

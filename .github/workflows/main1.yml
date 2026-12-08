@@ -11,10 +11,13 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet publish -c Release -r win-x64 --self-contained true -o publish
+      - run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o single
       - uses: actions/upload-artifact@v4
         with:
           name: Ostrovok-win-x64
-          path: publish
+          path: |
+            publish
+            single
       - name: Архив для релиза
         if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
         run: Compress-Archive -Path publish\* -DestinationPath Ostrovok-win-x64.zip
@@ -27,8 +30,8 @@ jobs:
 
             Если Windows покажет окно SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае»: программа не подписана платным сертификатом.
 
-            Что внутри: музыка со словами песен, погода, таймеры, скриншоты с распознаванием и переводом, чат с ИИ, буфер обмена, заметки, календарь с вашим Google Календарём, почта, Telegram, наушники с зарядом, 7 персонажей, тёмная, светлая и стеклянная темы, настройка вкладок.
+            Что внутри: музыка со словами песен, погода, таймеры, скриншоты с распознаванием и переводом, чат с ИИ, буфер обмена, заметки, календарь с вашим Google Календарём, почта, Telegram, наушники с зарядом, 30 персонажей, жидкий край, сезонные темы, вкладка «Текст» и центр управления, тёмная, светлая и стеклянная темы, настройка вкладок.
         run: |
           if ("${{ github.ref }}".StartsWith("refs/tags/")) { $tag = "${{ github.ref_name }}" }
           else { $v = ([xml](Get-Content Ostrovok.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }; $tag = "v$v" }
-          gh release create $tag Ostrovok-win-x64.zip --target "${{ github.sha }}" --title "Островок $tag" --notes "$env:NOTES"
+          gh release create $tag Ostrovok-win-x64.zip single\Ostrovok.exe --target "${{ github.sha }}" --title "Островок $tag" --notes "$env:NOTES"

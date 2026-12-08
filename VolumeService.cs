@@ -2,7 +2,7 @@ using NAudio.CoreAudioApi;
 
 namespace Ostrovok.Services;
 
-/// <summary>Громкость системы (устройство вывода по умолчанию).</summary>
+/// <summary>Читает и меняет громкость и состояние mute устройства вывода Windows по запросу интерфейса.</summary>
 public class VolumeService
 {
     MMDeviceEnumerator _en;

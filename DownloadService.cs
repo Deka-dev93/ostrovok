@@ -9,6 +9,7 @@ public class DownloadService
     static readonly string[] Exts = { ".crdownload", ".part", ".download", ".opdownload" };
     readonly DispatcherTimer _t = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly Dictionary<string, (long size, DateTime at)> _seen = new();
+    FileSystemWatcher _watcher;
     public bool Active { get; private set; }
     public string Name { get; private set; } = "";
     public double Speed { get; private set; }   // байт/с
@@ -21,14 +22,42 @@ public class DownloadService
     public void Start()
     {
         _t.Tick += (_, _) => Poll();
-        _t.Start();
+        try
+        {
+            if (!Directory.Exists(Dir)) return;
+            _watcher = new FileSystemWatcher(Dir)
+            {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite,
+                IncludeSubdirectories = false
+            };
+            _watcher.Created += OnFileChanged;
+            _watcher.Changed += OnFileChanged;
+            _watcher.Deleted += OnFileChanged;
+            _watcher.Renamed += OnFileChanged;
+            _watcher.EnableRaisingEvents = true;
+            Poll(); // Один снимок при запуске; дальше опрашиваем только во время активной загрузки.
+        }
+        catch (Exception ex) { AppSettings.Log("downloads watcher: " + ex.Message); }
+    }
+
+    void OnFileChanged(object sender, FileSystemEventArgs e)
+    {
+        try
+        {
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_t.IsEnabled) _t.Start();
+                Poll();
+            }));
+        }
+        catch { }
     }
 
     void Poll()
     {
         try
         {
-            if (!Hub.S.ShowDownloads || !Directory.Exists(Dir)) { Set(false, "", 0); return; }
+            if (!Hub.S.ShowDownloads || !Directory.Exists(Dir)) { Set(false, "", 0); _t.Stop(); return; }
             var now = DateTime.Now;
             var cur = Directory.EnumerateFiles(Dir).Where(f => Exts.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
             double best = -1; string bestName = ""; bool any = false;
@@ -53,7 +82,7 @@ public class DownloadService
                 if (File.Exists(final)) Hub.Notices.Push("Загрузки", "✅ " + Path.GetFileName(final), "Скачано");
             }
             if (cur.Count > 0 && any) Set(true, bestName, Math.Max(0, best));
-            else Set(false, "", 0);
+            else { Set(false, "", 0); _t.Stop(); }
         }
         catch { }
     }

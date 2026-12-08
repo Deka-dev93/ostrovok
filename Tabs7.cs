@@ -23,7 +23,11 @@ public class HolidayTab : TabPage
     void Build()
     {
         _p.Children.Clear();
-        _p.Children.Add(Head("Новый год на острове"));
+        _p.Children.Add(Head("Тема-сезон"));
+        _p.Children.Add(Seg(new[] { ("Авто", "auto"), ("Вручную", "manual"), ("Весна", "spring"), ("Лето", "summer"), ("Осень", "autumn"), ("Зима", "winter") },
+            () => Hub.S.SeasonTheme, v => { Hub.S.SeasonTheme = v; Theme.Apply(); Changed(); }));
+
+        _p.Children.Add(Head("Новогодние эффекты"));
         _p.Children.Add(Seg(new[] { ("По дате (1 дек – 14 янв)", "date"), ("Всегда", "always"), ("Нет", "off") },
             () => Hub.S.HolidayMode, v => { Hub.S.HolidayMode = v; Changed(); }));
 
