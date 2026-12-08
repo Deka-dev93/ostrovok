@@ -7,11 +7,12 @@
         SizeToContent="Manual" Width="640" Height="396"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI Variable Text, Segoe UI">
     <Border x:Name="Pill" Width="230" Height="36" HorizontalAlignment="Center" VerticalAlignment="Top"
-            Background="{DynamicResource Bg}" CornerRadius="18" ClipToBounds="True"
+            Background="{DynamicResource Bg}" CornerRadius="18" ClipToBounds="False"
             BorderBrush="{DynamicResource Edge}" BorderThickness="1">
         <Grid>
             <!-- Блик «стекла» -->
             <Border x:Name="Sheen" IsHitTestVisible="False" Background="{DynamicResource Sheen}" CornerRadius="18"/>
+            <v:LiquidEdge x:Name="LiquidEdge" Height="26" VerticalAlignment="Bottom" Margin="0,0,0,-25"/>
             <!-- Свёрнутый вид -->
             <Grid x:Name="Compact" Margin="10,0">
                 <Grid.ColumnDefinitions>

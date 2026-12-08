@@ -1,9 +1,13 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.Management;
+using System.Windows.Threading;
+using Windows.Devices.Radios;
 using Ostrovok.Services;
 
 namespace Ostrovok.Views;
@@ -33,12 +37,53 @@ public class SystemTab : TabPage
         dnd.Children.Add(UI.Btn("1 ч", () => Focus(60)));
         dnd.Children.Add(UI.Btn("2 ч", () => Focus(120)));
         p.Children.Add(dnd);
+        var control = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        control.Children.Add(UI.Text("Центр управления", 13, true));
+        var toggles = new UniformGrid { Columns = 2, Margin = new Thickness(-3, 4, -3, 2) };
+        toggles.Children.Add(UI.Btn("📶 Wi-Fi", async () => await ToggleRadioAsync(RadioKind.WiFi)));
+        toggles.Children.Add(UI.Btn("🔵 Bluetooth", async () => await ToggleRadioAsync(RadioKind.Bluetooth)));
+        toggles.Children.Add(UI.Btn("🔆 Параметры экрана", () => Open("ms-settings:display")));
+        toggles.Children.Add(UI.Btn("✈️ Сеть", () => Open("ms-settings:network")));
+        control.Children.Add(toggles);
+        var brightnessLabel = UI.Text("Яркость экрана", 11.5, false, true);
+        control.Children.Add(brightnessLabel);
+        var brightness = new Slider { Minimum = 0, Maximum = 100, Value = 50, TickFrequency = 10, IsSnapToTickEnabled = false, Margin = new Thickness(0, 0, 0, 5) };
+        var brightnessTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        brightnessTimer.Tick += (_, _) => { brightnessTimer.Stop(); SetBrightness((byte)Math.Clamp((int)Math.Round(brightness.Value), 0, 100)); };
+        brightness.ValueChanged += (_, _) => { brightnessLabel.Text = $"Яркость экрана · {(int)brightness.Value}%"; brightnessTimer.Stop(); brightnessTimer.Start(); };
+        control.Children.Add(brightness);
+        p.Children.Add(control);
+
         var power = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         power.Children.Add(UI.Btn("🔒 Блокировка", () => Process.Start("rundll32.exe", "user32.dll,LockWorkStation")));
         power.Children.Add(UI.Btn("📶 Сеть", () => Open("ms-settings:network")));
         power.Children.Add(UI.Btn("🔵 Bluetooth", () => Open("ms-settings:bluetooth")));
         p.Children.Add(power);
         Children.Add(p);
+    }
+
+    static async Task ToggleRadioAsync(RadioKind kind)
+    {
+        try
+        {
+            var radios = await Radio.GetRadiosAsync();
+            var radio = radios.FirstOrDefault(r => r.Kind == kind);
+            if (radio == null) { Open(kind == RadioKind.WiFi ? "ms-settings:network-wifi" : "ms-settings:bluetooth"); return; }
+            var result = await radio.SetStateAsync(radio.State == RadioState.On ? RadioState.Off : RadioState.On);
+            if (result != RadioAccessStatus.Allowed)
+                Open(kind == RadioKind.WiFi ? "ms-settings:network-wifi" : "ms-settings:bluetooth");
+        }
+        catch { Open(kind == RadioKind.WiFi ? "ms-settings:network-wifi" : "ms-settings:bluetooth"); }
+    }
+
+    static void SetBrightness(byte value)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
+            foreach (ManagementObject item in searcher.Get()) { item.InvokeMethod("WmiSetBrightness", new object[] { 1u, value }); item.Dispose(); }
+        }
+        catch { Open("ms-settings:display"); }
     }
 
     static void Open(string uri)
@@ -101,7 +146,11 @@ public class SettingsTab : TabPage
     public static readonly Dictionary<string, string> KindNames = new()
     {
         ["Fox"] = "Лиса", ["Cat"] = "Кот", ["Bear"] = "Мишка", ["Ghost"] = "Призрак", ["Robot"] = "Робот",
-        ["Spark"] = "Искорка", ["Slime"] = "Слайм", ["Frog"] = "Лягушка"
+        ["Spark"] = "Искорка", ["Slime"] = "Слайм", ["Frog"] = "Лягушка",
+        ["Snowman"] = "Снеговик", ["Santa"] = "Дед Мороз", ["Bullfinch"] = "Снегирь", ["Gingerbread"] = "Пряник", ["Reindeer"] = "Олень",
+        ["Bunny"] = "Зайчик", ["Panda"] = "Панда", ["Penguin"] = "Пингвин", ["Owl"] = "Сова", ["Axolotl"] = "Аксолотль", ["Mushroom"] = "Гриб",
+        ["Cloud"] = "Облачко", ["Whale"] = "Кит", ["Dragon"] = "Дракон", ["Corgi"] = "Корги", ["Raccoon"] = "Енот", ["Unicorn"] = "Единорог",
+        ["Bee"] = "Пчела", ["Turtle"] = "Черепаха", ["Octopus"] = "Осьминог", ["Planet"] = "Планета", ["Chameleon"] = "Хамелеон"
     };
 
     public SettingsTab(MainWindow win, string section = null)

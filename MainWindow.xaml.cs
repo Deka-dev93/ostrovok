@@ -22,11 +22,11 @@ public partial class MainWindow : Window
     readonly List<(string icon, string name, Func<TabPage> make)> _tabs = new();
     readonly Dictionary<string, TabPage> _pages = new();
     readonly List<Button> _tabBtns = new();
-    readonly DispatcherTimer _logic = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    readonly DispatcherTimer _logic = new() { Interval = TimeSpan.FromMilliseconds(500) };
     DateTime? _inSince, _outSince;
     DateTime _closedAt = DateTime.MinValue;
 
-    bool _open, _userHidden, _dragging, _busyFullscreen;
+    bool _open, _userHidden, _dragging, _busyFullscreen, _frameLoopAttached;
     int _tabIndex, _activityOffset;
     double _centerX, _topBase;
     DateTime _last = DateTime.Now, _noticeUntil;
@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         ApplyShape();
         ApplyBounds();
 
-        CompositionTarget.Rendering += OnFrame;
+        EnsureFrameLoop();
         _logic.Start();
 
         // события сервисов
@@ -125,10 +125,13 @@ public partial class MainWindow : Window
         Hub.Headphones.Start();
         if (Hub.S.TelegramPreload) TelegramWindow.Preload();
         RefreshCompact();
+        Hub.Notices.Push("Островок", "Привет!", "Рад тебя видеть 👋");
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        StopFrameLoop();
+        _logic.Stop();
         Hub.Clip.Detach();
         UnregisterHotkeys();
         base.OnClosed(e);
@@ -142,6 +145,7 @@ public partial class MainWindow : Window
         {
             if (Expanded.CacheMode != null) Expanded.CacheMode = null;   // анимация закончилась — кэш не нужен, текст чёткий
             if (!Pill.UseLayoutRounding) Pill.UseLayoutRounding = true;
+            if (!Hub.Media.IsPlaying) StopFrameLoop();
             return;
         }
         // на время анимации прозрачность большого дерева считаем один раз в картинку, а не каждый кадр
@@ -161,6 +165,23 @@ public partial class MainWindow : Window
         Compact.Opacity = cOut;
         Compact.IsHitTestVisible = t < 0.5;
         Expanded.IsHitTestVisible = t > 0.8;
+        if (_w.Settled && _h.Settled && _y.Settled && _r.Settled && !Hub.Media.IsPlaying)
+            StopFrameLoop();
+    }
+
+    void EnsureFrameLoop()
+    {
+        if (_frameLoopAttached) return;
+        _frameLoopAttached = true;
+        _last = DateTime.Now;
+        CompositionTarget.Rendering += OnFrame;
+    }
+
+    void StopFrameLoop()
+    {
+        if (!_frameLoopAttached) return;
+        _frameLoopAttached = false;
+        CompositionTarget.Rendering -= OnFrame;
     }
 
     // Окно ФИКСИРОВАННОГО размера (с запасом под раскрытый остров): меняется только размер пилюли внутри него.
@@ -202,6 +223,8 @@ public partial class MainWindow : Window
         if (open && (_userHidden || _busyFullscreen)) return;
         if (_open == open) return;
         _open = open;
+        _logic.Interval = TimeSpan.FromMilliseconds(open ? 50 : 500);
+        EnsureFrameLoop();
         if (open)
         {
             _w.Target = ExpW; _h.Target = ExpH;
@@ -318,7 +341,13 @@ public partial class MainWindow : Window
         _charE.Dancing = Hub.Media.IsPlaying;
         Garland.Music = Hub.Media.IsPlaying;
         _charC.Thinking = _charE.Thinking = ChatBusy;
-        if (!_open) { var (w2, h2) = CompactSize(); _w.Target = w2; _h.Target = h2; }
+        if (!_open)
+        {
+            var (w2, h2) = CompactSize();
+            if (Math.Abs(_w.Target - w2) > 0.5 || Math.Abs(_h.Target - h2) > 0.5) EnsureFrameLoop();
+            _w.Target = w2; _h.Target = h2;
+        }
+        if (Hub.Media.IsPlaying) EnsureFrameLoop();
     }
 
     public static bool ChatBusy;
@@ -343,6 +372,12 @@ public partial class MainWindow : Window
         Native.GetCursorPos(out var p);
         double inv = 1.0 / VisualTreeHelper.GetDpi(this).DpiScaleX;
         double cx = p.X * inv, cy = p.Y * inv;
+        double pillLeft = _centerX - Pill.ActualWidth / 2;
+        double edgeY = _topBase + _y.Value + Pill.ActualHeight;
+        double localX = cx - pillLeft;
+        bool nearEdge = !_open && !_userHidden && !_busyFullscreen && localX >= -42 && localX <= Pill.ActualWidth + 42 && Math.Abs(cy - edgeY) < 112;
+        double pull = nearEdge ? Math.Clamp(1 - Math.Max(0, Math.Abs(cy - edgeY) - 12) / 100, 0, 1) : 0;
+        LiquidEdge.Follow(localX, pull);
 
         // персонаж следит за курсором
         double dx = cx - (_centerX - _w.Value / 2 + 30), dy = cy - (_topBase + 20);
@@ -388,6 +423,7 @@ public partial class MainWindow : Window
     {
         bool hide = _userHidden || _busyFullscreen;
         _y.Target = hide ? -(_h.Value + 12) : 0;
+        EnsureFrameLoop();
         if (hide) SetOpen(false);
     }
 
@@ -725,6 +761,7 @@ public partial class MainWindow : Window
         _all.Add(("🏠", "Главная", () => new HomeTab(this)));
         _all.Add(("🎵", "Музыка", () => new MusicTab()));
         _all.Add(("☀️", "Погода", () => new WeatherTab()));
+        _all.Add(("✍️", "Текст", () => new TextTab()));
         _all.Add(("💬", "Чат", () => new ChatTab()));
         _all.Add(("📧", "Почта", () => new MailTab()));
         _all.Add(("✈️", "Telegram", () => new TelegramTab()));

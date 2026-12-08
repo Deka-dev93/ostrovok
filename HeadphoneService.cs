@@ -22,7 +22,8 @@ public class HeadphoneService
     public event Action Changed;
 
     const string BatteryKey = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
-    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(6) };
+    // Bluetooth device state changes slowly; do not wake the app every few seconds while idle.
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     bool _busy, _baseline;
     DateTime _lastBat = DateTime.MinValue;
 

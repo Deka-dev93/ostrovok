@@ -125,6 +125,7 @@ public class Garland : FrameworkElement
 
     double _rt = 18, _rb = 18, _t, _acc;
     DateTime _last = DateTime.Now;
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     Point[] _pts, _cable; Size _ptsSize; double _ptsRt, _ptsRb;
     public string Mode { get; set; } = "Blink";
     public bool Music { get; set; }
@@ -132,16 +133,24 @@ public class Garland : FrameworkElement
     public Garland()
     {
         IsHitTestVisible = false;
-        Loaded += (_, _) => { _last = DateTime.Now; CompositionTarget.Rendering += OnTick; };
-        Unloaded += (_, _) => CompositionTarget.Rendering -= OnTick;
+        Loaded += (_, _) => { _last = DateTime.Now; UpdateTimer(); };
+        Unloaded += (_, _) => _timer.Stop();
+        IsVisibleChanged += (_, _) => UpdateTimer();
+        _timer.Tick += OnTick;
     }
 
     public void SetRadii(double rt, double rb) { _rt = rt; _rb = rb; }
 
+    void UpdateTimer()
+    {
+        if (IsLoaded && IsVisible && Mode != "Off") { _last = DateTime.Now; _timer.Start(); }
+        else _timer.Stop();
+    }
+
     void OnTick(object s, EventArgs e)
     {
         var now = DateTime.Now; double dt = Math.Min((now - _last).TotalSeconds, 0.1); _last = now;
-        if (!IsVisible || Mode == "Off") return;
+        if (!IsVisible || Mode == "Off") { UpdateTimer(); return; }
         _t += dt; _acc += dt;
         if (_acc < 1.0 / 30) return;
         _acc = 0; InvalidateVisual();
@@ -257,13 +266,16 @@ class SnowCanvas : FrameworkElement
     readonly Random _rnd = new();
     static readonly Brush[] Soft = new[] { 90, 140, 190, 235 }.Select(a => { var b = new SolidColorBrush(Color.FromArgb((byte)a, 255, 255, 255)); b.Freeze(); return (Brush)b; }).ToArray();
     DateTime _last = DateTime.Now; double _acc, _t;
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(42) };
     public double Amount { get; set; } = 100;
 
     public SnowCanvas()
     {
         IsHitTestVisible = false;
-        Loaded += (_, _) => { _last = DateTime.Now; CompositionTarget.Rendering += OnTick; };
-        Unloaded += (_, _) => CompositionTarget.Rendering -= OnTick;
+        Loaded += (_, _) => { _last = DateTime.Now; if (IsVisible) _timer.Start(); };
+        Unloaded += (_, _) => _timer.Stop();
+        IsVisibleChanged += (_, _) => { if (IsVisible) { _last = DateTime.Now; _timer.Start(); } else _timer.Stop(); };
+        _timer.Tick += OnTick;
     }
 
     void OnTick(object s, EventArgs e)
