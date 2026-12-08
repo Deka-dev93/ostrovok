@@ -52,7 +52,7 @@ public static class AppDock
     }
 }
 
-/// <summary>Командная строка острова: ссылки, программы, простой счёт, поиск.</summary>
+/// <summary>Окно быстрого запуска программ и ссылок, вычислений и поиска по текстовому запросу.</summary>
 public class CommandWindow : Window
 {
     static CommandWindow _inst;
@@ -120,7 +120,7 @@ public class CommandWindow : Window
     }
 }
 
-/// <summary>История уведомлений.</summary>
+/// <summary>Окно с историей уведомлений, полученных островом.</summary>
 public class NotificationsWindow : Window
 {
     static NotificationsWindow _inst;

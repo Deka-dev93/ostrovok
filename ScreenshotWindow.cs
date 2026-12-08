@@ -11,7 +11,7 @@ namespace Ostrovok.Views;
 
 public enum ShotMode { Region, Ocr, Qr, Pipette }
 
-/// <summary>Затемнённый оверлей на весь виртуальный экран: выделяете область мышью.</summary>
+/// <summary>Оверлей снимка экрана: выделение области, OCR, QR-сканер и пипетка цвета.</summary>
 public class ScreenshotWindow : Window
 {
     readonly BitmapSource _full;
