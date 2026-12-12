@@ -590,6 +590,7 @@ public partial class MainWindow : Window
         Add("Вернуть на место (вверх по центру)", () => { _centerX = SystemParameters.PrimaryScreenWidth / 2; _topBase = Hub.S.EdgeMode ? 0 : 8; Hub.S.Left = _centerX; Hub.S.Top = _topBase; Hub.S.Save(); ApplyBounds(); });
         Add(Hub.S.DarkTheme ? "Светлая тема" : "Тёмная тема", ToggleTheme);
         Add(Hub.S.Glass ? "Обычный вид (без стекла)" : "Стеклянный вид", ToggleGlass);
+        if (Updates.Available != null) Add("Обновить до " + Updates.Available, () => SettingsWindow.ShowIt(this, "Общие"));
         Add("Настройки", () => SettingsWindow.ShowIt(this));
         m.Items.Add(new Separator());
         Add("Выход", () => { Hub.S.Save(); Application.Current.Shutdown(); });

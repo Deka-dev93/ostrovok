@@ -200,6 +200,7 @@ public class SettingsTab : TabPage
 
         if (W("Общие"))
         {
+            p.Children.Add(Updates.Card());
             p.Children.Add(UI.Text("Цвет", 12, true, true));
             var accents = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
             foreach (var a2 in Theme.Accents)

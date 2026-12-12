@@ -24,10 +24,12 @@ public partial class App : Application
 
         Island = new MainWindow();
         Island.Show();
+        _ = Updates.Watch();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Updates.Cleanup();
         AppSettings.Current.Save();
         base.OnExit(e);
     }
