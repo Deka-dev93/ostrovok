@@ -7,12 +7,12 @@
         SizeToContent="Manual" Width="640" Height="396"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI Variable Text, Segoe UI">
     <Border x:Name="Pill" Width="230" Height="36" HorizontalAlignment="Center" VerticalAlignment="Top"
-            Background="{DynamicResource Bg}" CornerRadius="18" ClipToBounds="False"
-            BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+            Background="Transparent" CornerRadius="18" ClipToBounds="False"
+            BorderBrush="Transparent" BorderThickness="1">
         <Grid>
+            <v:LiquidEdge x:Name="LiquidEdge" Margin="-1"/>
             <!-- Блик «стекла» -->
             <Border x:Name="Sheen" IsHitTestVisible="False" Background="{DynamicResource Sheen}" CornerRadius="18"/>
-            <v:LiquidEdge x:Name="LiquidEdge" Height="26" VerticalAlignment="Bottom" Margin="0,0,0,-25"/>
             <!-- Свёрнутый вид -->
             <Grid x:Name="Compact" Margin="10,0">
                 <Grid.ColumnDefinitions>
@@ -31,13 +31,13 @@
                 <!-- Шапка как в Atoll: точки страниц + название; при наведении точки превращаются в значки вкладок.
                      Справа — персонаж, часы, кнопки и «свернуть». -->
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,10" Height="34">
-                    <Grid x:Name="TabArea" HorizontalAlignment="Left" VerticalAlignment="Center" Background="Transparent">
+                    <Grid x:Name="TabArea" HorizontalAlignment="Left" VerticalAlignment="Center" Background="Transparent" MaxWidth="452" ClipToBounds="True">
                         <StackPanel x:Name="PageDots" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                             <StackPanel x:Name="DotsRow" Orientation="Horizontal" VerticalAlignment="Center"/>
                             <TextBlock x:Name="PageTitle" FontSize="13.5" FontWeight="SemiBold" Margin="10,0,0,1" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Fg}"/>
                         </StackPanel>
-                        <StackPanel x:Name="TabBar" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False"/>
+                        <StackPanel x:Name="TabBar" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" ClipToBounds="True"/>
                     </Grid>
                     <StackPanel x:Name="HeadRight" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <ContentControl x:Name="ExpChar" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center"/>

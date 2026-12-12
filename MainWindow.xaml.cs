@@ -23,7 +23,12 @@ public partial class MainWindow : Window
     readonly Dictionary<string, TabPage> _pages = new();
     readonly List<Button> _tabBtns = new();
     readonly DispatcherTimer _logic = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    DateTime? _inSince, _outSince;
+    DateTime? _outSince, _hoverSince;
+    readonly TranslateTransform _revealShift = new();
+    bool _pointerReveal;
+    readonly EllipseGeometry _revealMask = new();
+    double _revealWidth, _revealDepth, _revealAnchor = 0.5;
+    System.Windows.Media.Imaging.BitmapSource _tintedCover;
     DateTime _closedAt = DateTime.MinValue;
 
     bool _open, _userHidden, _dragging, _busyFullscreen, _frameLoopAttached;
@@ -52,6 +57,7 @@ public partial class MainWindow : Window
         Theme.Apply();
         CompactChar.Content = _charC; ExpChar.Content = _charE;
         Expanded.RenderTransformOrigin = new Point(0.5, 0); Expanded.RenderTransform = _expScale;
+        Pill.RenderTransform = _revealShift;
         ApplyCharacter();
         CompactRight.Content = _rightText;
 
@@ -140,12 +146,15 @@ public partial class MainWindow : Window
     // ───────── пружинная анимация ─────────
     void OnFrame(object s, EventArgs e)
     {
-        var now = DateTime.Now; double dt = (now - _last).TotalSeconds; _last = now;
+        var now = DateTime.Now; double dt = Math.Clamp((now - _last).TotalSeconds, 0, 0.05); _last = now;
+        UpdateLiquidTarget();
+        bool playWave = LiquidEdge.CompactMode && Hub.Media.IsPlaying;
+        bool edgeAnimating = LiquidEdge.Advance(dt, playWave);
         if (_w.Settled && _h.Settled && _y.Settled && _r.Settled)
         {
             if (Expanded.CacheMode != null) Expanded.CacheMode = null;   // анимация закончилась — кэш не нужен, текст чёткий
             if (!Pill.UseLayoutRounding) Pill.UseLayoutRounding = true;
-            if (!Hub.Media.IsPlaying) StopFrameLoop();
+            if (!playWave && !edgeAnimating && !_hoverSince.HasValue) StopFrameLoop();
             return;
         }
         // на время анимации прозрачность большого дерева считаем один раз в картинку, а не каждый кадр
@@ -156,6 +165,19 @@ public partial class MainWindow : Window
         Pill.UseLayoutRounding = false;            // субпиксельные края во время движения — без «ступенек»
         Pill.Width = w; Pill.Height = h;
         if (!_y.Settled) ApplyBounds();
+        double reveal = Math.Clamp((w - _revealWidth) / Math.Max(1, ExpW - _revealWidth), 0, 1);
+        _revealShift.X = _open ? (_revealAnchor - 0.5) * 70 * 4 * reveal * (1 - reveal) : 0;
+        if (_open && _pointerReveal && reveal < 0.999)
+        {
+            double entry = Expanded.Width / 2 + (_revealAnchor - 0.5) * _revealWidth;
+            _revealMask.Center = new Point(entry, 0);
+            _revealMask.RadiusX = _revealMask.RadiusY = 8 + Smooth(reveal) * Math.Sqrt(
+                Math.Pow(Math.Max(entry, Expanded.Width - entry), 2) + Expanded.Height * Expanded.Height);
+            Expanded.Clip = _revealMask;
+        }
+        else Expanded.Clip = null;
+        LiquidEdge.RevealOrigin = 0.5 + ((_revealAnchor - 0.5) * _revealWidth - _revealShift.X) / w;
+        LiquidEdge.RevealPull = _open ? _revealDepth * (1 - Smooth(reveal)) : 0;
         ApplyShape();
 
         double t = Math.Clamp((_w.Value - CompactW) / (ExpW - CompactW), 0, 1);
@@ -165,7 +187,7 @@ public partial class MainWindow : Window
         Compact.Opacity = cOut;
         Compact.IsHitTestVisible = t < 0.5;
         Expanded.IsHitTestVisible = t > 0.8;
-        if (_w.Settled && _h.Settled && _y.Settled && _r.Settled && !Hub.Media.IsPlaying)
+        if (_w.Settled && _h.Settled && _y.Settled && _r.Settled && !playWave && !edgeAnimating && !_hoverSince.HasValue)
             StopFrameLoop();
     }
 
@@ -218,11 +240,22 @@ public partial class MainWindow : Window
         SnowCap.SetRadii(Pill.CornerRadius.TopLeft, Pill.CornerRadius.BottomLeft);
     }
 
-    void SetOpen(bool open)
+    void SetOpen(bool open, double? anchor = null)
     {
         if (open && (_userHidden || _busyFullscreen)) return;
         if (_open == open) return;
+        _hoverSince = null;
         _open = open;
+        if (open)
+        {
+            _pointerReveal = anchor.HasValue;
+            _revealAnchor = Math.Clamp(anchor ?? 0.5, 0.08, 0.92);
+            _revealWidth = Pill.ActualWidth;
+            _revealDepth = _pointerReveal ? 17 * LiquidEdge.Pull : 0;
+            Expanded.RenderTransformOrigin = new Point(_revealAnchor, 0);
+        }
+        LiquidEdge.CompactMode = !open && !_userHidden && !_busyFullscreen;
+        LiquidEdge.InvalidateVisual();
         _logic.Interval = TimeSpan.FromMilliseconds(open ? 50 : 500);
         EnsureFrameLoop();
         if (open)
@@ -297,12 +330,21 @@ public partial class MainWindow : Window
     {
         if (!AllowPop(n)) return;
         _notice = n; _noticeUntil = DateTime.Now.AddSeconds(5); _activityOffset = 0;
+        LiquidEdge.EmitDroplet(); EnsureFrameLoop();
         _charC.ShowEmotion(Mood.Surprised, 1.2);
         RefreshCompact();
     }
 
     void RefreshCompact()
     {
+        var cover = Hub.Media.Cover;
+        if (!ReferenceEquals(_tintedCover, cover))
+        {
+            _tintedCover = cover;
+            _eq.MusicTint = LiquidEdge.MusicTint = CoverPalette.From(cover);
+            _eq.InvalidateVisual();
+            LiquidEdge.InvalidateVisual();
+        }
         var act = CurrentActivity();
         var accent = (Brush)Application.Current.Resources["Accent"];
         _eq.Active = false;
@@ -347,7 +389,7 @@ public partial class MainWindow : Window
             if (Math.Abs(_w.Target - w2) > 0.5 || Math.Abs(_h.Target - h2) > 0.5) EnsureFrameLoop();
             _w.Target = w2; _h.Target = h2;
         }
-        if (Hub.Media.IsPlaying) EnsureFrameLoop();
+        if (Hub.Media.IsPlaying && LiquidEdge.CompactMode) EnsureFrameLoop();
     }
 
     public static bool ChatBusy;
@@ -368,22 +410,22 @@ public partial class MainWindow : Window
     {
         _tick++;
         if (!_open && CompactRight.Content == _eq) _eq.InvalidateVisual();
+        UpdateLiquidTarget();
+        if (LiquidEdge.IsAnimating || _hoverSince.HasValue) EnsureFrameLoop();
         // курсор в физических пикселях → DIP
         Native.GetCursorPos(out var p);
         double inv = 1.0 / VisualTreeHelper.GetDpi(this).DpiScaleX;
         double cx = p.X * inv, cy = p.Y * inv;
-        double pillLeft = _centerX - Pill.ActualWidth / 2;
-        double edgeY = _topBase + _y.Value + Pill.ActualHeight;
-        double localX = cx - pillLeft;
-        bool nearEdge = !_open && !_userHidden && !_busyFullscreen && localX >= -42 && localX <= Pill.ActualWidth + 42 && Math.Abs(cy - edgeY) < 112;
-        double pull = nearEdge ? Math.Clamp(1 - Math.Max(0, Math.Abs(cy - edgeY) - 12) / 100, 0, 1) : 0;
-        LiquidEdge.Follow(localX, pull);
 
         // персонаж следит за курсором
         double dx = cx - (_centerX - _w.Value / 2 + 30), dy = cy - (_topBase + 20);
         foreach (var c in new[] { _charC, _charE })
         {
-            c.LookX = Math.Clamp(dx / 200, -1, 1); c.LookY = Math.Clamp(dy / 200, -1, 1);
+            if (c != _charC || !_hoverSince.HasValue)
+            {
+                c.LookX = Math.Clamp(dx / 200, -1, 1);
+                c.LookY = Math.Clamp(dy / 200, -1, 1);
+            }
             c.Sleeping = !_open && !Hub.Media.IsPlaying && (DateTime.Now - _lastMove).TotalMinutes > 5;
         }
         if (Math.Abs(dx) + Math.Abs(dy) > 3) _lastMove = DateTime.Now;
@@ -392,13 +434,12 @@ public partial class MainWindow : Window
         var z = HotZone();
         bool inside = cx >= z.l && cx <= z.r && cy >= z.t && cy <= z.b;
         var now = DateTime.Now;
-        if (inside) { _outSince = null; _inSince ??= now; }
-        else { _inSince = null; _outSince ??= now; }
+        if (inside) _outSince = null;
+        else _outSince ??= now;
 
         if (!Hub.S.OpenOnClick && !_dragging && !_userHidden && !_busyFullscreen)
         {
-            if (!_open && inside && (now - _inSince.Value).TotalMilliseconds > 90 && (now - _closedAt).TotalMilliseconds > 350) SetOpen(true);
-            else if (_open && !inside && (now - _outSince.Value).TotalMilliseconds > 300) SetOpen(false);
+            if (_open && !inside && (now - _outSince.Value).TotalMilliseconds > 300) SetOpen(false);
         }
 
         // клик мимо открытого острова закрывает его
@@ -422,6 +463,8 @@ public partial class MainWindow : Window
     void UpdateY()
     {
         bool hide = _userHidden || _busyFullscreen;
+        LiquidEdge.CompactMode = !hide && !_open;
+        LiquidEdge.InvalidateVisual();
         _y.Target = hide ? -(_h.Value + 12) : 0;
         EnsureFrameLoop();
         if (hide) SetOpen(false);
@@ -440,7 +483,11 @@ public partial class MainWindow : Window
     void OnDown(object s, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject d && HasInteractiveParent(d)) return;
-        if (Hub.S.OpenOnClick && !_open) { SetOpen(true); return; }
+        if (Hub.S.OpenOnClick && !_open)
+        {
+            SetOpen(true, e.GetPosition(Pill).X / Math.Max(1, Pill.ActualWidth));
+            return;
+        }
         _dragging = true; _dragStart = CursorDip(); _dragCx = _centerX; _dragTop = _topBase;
         CaptureMouse();
     }
@@ -463,9 +510,49 @@ public partial class MainWindow : Window
         return new Point(c.X * inv, c.Y * inv);
     }
 
+    bool UpdateLiquidTarget()
+    {
+        Native.GetCursorPos(out var p);
+        double inv = 1.0 / VisualTreeHelper.GetDpi(this).DpiScaleX;
+        double cx = p.X * inv, cy = p.Y * inv;
+        double localX = cx - (_centerX - Pill.ActualWidth / 2);
+        double edgeY = _topBase + _y.Value + Pill.ActualHeight;
+        bool near = !_open && !_userHidden && !_busyFullscreen
+            && localX >= -42 && localX <= Pill.ActualWidth + 42 && Math.Abs(cy - edgeY) < 112;
+        double below = cy - edgeY;
+        double proximity = Smooth(1 - Math.Abs(below) / 100);
+        double pull = near ? proximity * Smooth((below + 8) / 28) : 0;
+        var zone = HotZone();
+        bool hovering = near && !_dragging && cx >= zone.l && cx <= zone.r && cy >= zone.t && cy <= zone.b;
+        if (hovering)
+        {
+            _charC.LookX = Math.Clamp((localX - 23) / 42, -1, 1);
+            _charC.LookY = Math.Clamp((below + Pill.ActualHeight / 2) / 24, -1, 1);
+        }
+        var now = DateTime.Now;
+        if (hovering && !Hub.S.OpenOnClick && (now - _closedAt).TotalMilliseconds > 350)
+        {
+            _hoverSince ??= now;
+            double elapsed = (now - _hoverSince.Value).TotalMilliseconds;
+            pull = Smooth((elapsed - 65) / 120);
+            if (elapsed >= 230)
+            {
+                SetOpen(true, localX / Math.Max(1, Pill.ActualWidth));
+                pull = 0;
+            }
+        }
+        else _hoverSince = null;
+        LiquidEdge.Follow(localX, pull);
+        return near;
+    }
+
     void OnDragMove(object s, MouseEventArgs e)
     {
-        if (!_dragging) return;
+        if (!_dragging)
+        {
+            if (UpdateLiquidTarget()) EnsureFrameLoop();
+            return;
+        }
         var p = CursorDip();
         _centerX = _dragCx + (p.X - _dragStart.X);
         _topBase = _dragTop + (p.Y - _dragStart.Y);
@@ -540,7 +627,7 @@ public partial class MainWindow : Window
     public void ApplyEdgeMode()
     {
         _topBase = Hub.S.EdgeMode ? 0 : (Hub.S.Top ?? 8);
-        ApplyShape(); ApplyBounds();
+        ApplyShape(); ApplyBounds(); LiquidEdge.InvalidateVisual();
     }
 
     // ───────── вкладки ─────────
@@ -662,11 +749,6 @@ public partial class MainWindow : Window
         ic.VerticalAlignment = VerticalAlignment.Center;
         ic.SetResourceReference(TextBlock.ForegroundProperty, act ? "Fg" : "FgDim");
         sp.Children.Add(ic);
-        if (act)
-        {
-            var l = new TextBlock { Text = info.name, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
-            l.SetResourceReference(TextBlock.ForegroundProperty, "Fg"); sp.Children.Add(l);
-        }
         if (n > 0)
         {
             var bd = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -751,9 +833,12 @@ public partial class MainWindow : Window
         }
         var fade = TimeSpan.FromMilliseconds(220);
         PageDots.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 0 : 1, fade) { BeginTime = TimeSpan.FromMilliseconds(show ? 0 : 120) });
-        // время и персонаж уступают место значкам
-        ExpTime.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 0 : 1, fade));
-        ExpChar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 0 : 1, fade));
+        // Во время раскрытия освобождаем справа место, чтобы последняя вкладка не попадала под кнопки.
+        ExpChar.BeginAnimation(OpacityProperty, null);
+        ExpTime.BeginAnimation(OpacityProperty, null);
+        ExpChar.Opacity = ExpTime.Opacity = 1;
+        ExpChar.Visibility = show || !Hub.S.ShowCharacter ? Visibility.Collapsed : Visibility.Visible;
+        ExpTime.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 
     void BuildTabs()
@@ -802,8 +887,8 @@ public partial class MainWindow : Window
         for (int i = 0; i < _tabs.Count; i++)
         {
             int idx = i;
-            var b = new Button { ToolTip = _tabs[i].name, Padding = new Thickness(8, 6, 8, 6), FontSize = 14,
-                                 Style = (Style)Application.Current.FindResource("IconBtn"), Margin = new Thickness(0, 0, 1, 0), Opacity = 0 };
+            var b = new Button { ToolTip = _tabs[i].name, Width = 32, Height = 30, Padding = new Thickness(0), FontSize = 14,
+                                 Style = (Style)Application.Current.FindResource("IconBtn"), Margin = new Thickness(0), Opacity = 0 };
             b.Background = Brushes.Transparent; b.BorderBrush = Brushes.Transparent;
             b.Click += (_, _) => ShowTab(idx);
             TabBar.Children.Add(b); _tabBtns.Add(b);

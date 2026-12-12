@@ -125,7 +125,7 @@ public class Garland : FrameworkElement
 
     double _rt = 18, _rb = 18, _t, _acc;
     DateTime _last = DateTime.Now;
-    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     Point[] _pts, _cable; Size _ptsSize; double _ptsRt, _ptsRb;
     public string Mode { get; set; } = "Blink";
     public bool Music { get; set; }
@@ -152,7 +152,7 @@ public class Garland : FrameworkElement
         var now = DateTime.Now; double dt = Math.Min((now - _last).TotalSeconds, 0.1); _last = now;
         if (!IsVisible || Mode == "Off") { UpdateTimer(); return; }
         _t += dt; _acc += dt;
-        if (_acc < 1.0 / 30) return;
+        if (_acc < 1.0 / 60) return;
         _acc = 0; InvalidateVisual();
     }
 
@@ -266,7 +266,7 @@ class SnowCanvas : FrameworkElement
     readonly Random _rnd = new();
     static readonly Brush[] Soft = new[] { 90, 140, 190, 235 }.Select(a => { var b = new SolidColorBrush(Color.FromArgb((byte)a, 255, 255, 255)); b.Freeze(); return (Brush)b; }).ToArray();
     DateTime _last = DateTime.Now; double _acc, _t;
-    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(42) };
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     public double Amount { get; set; } = 100;
 
     public SnowCanvas()
@@ -283,7 +283,7 @@ class SnowCanvas : FrameworkElement
         var now = DateTime.Now; double dt = Math.Min((now - _last).TotalSeconds, 0.1); _last = now;
         if (!IsVisible) return;
         _acc += dt; _t += dt;
-        if (_acc < 1.0 / 24) return;       // 24 кадра в секунду — хватает для снега и почти не грузит процессор
+        if (_acc < 1.0 / 30) return;       // 30 кадров в секунду без лишней фоновой нагрузки
         double step = _acc; _acc = 0;
 
         double w = ActualWidth, h = ActualHeight;

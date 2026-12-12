@@ -6,6 +6,7 @@ namespace Ostrovok.Views;
 /// <summary>Эквалайзер из четырёх столбиков для пилюли.</summary>
 public class Equalizer : FrameworkElement
 {
+    public Brush MusicTint { get; set; }
     public bool Active { get; set; }
     readonly DateTime _t0 = DateTime.Now;
 
@@ -14,7 +15,7 @@ public class Equalizer : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double t = (DateTime.Now - _t0).TotalSeconds;
-        var brush = (Brush)Application.Current.Resources["Accent"];
+        var brush = MusicTint ?? (Brush)Application.Current.Resources["Accent"];
         for (int i = 0; i < 4; i++)
         {
             double h = Active ? 4 + 12 * (0.5 + 0.5 * Math.Sin(t * (5 + i * 1.7) + i * 1.3)) : 3;

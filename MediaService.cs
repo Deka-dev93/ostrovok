@@ -43,7 +43,7 @@ public class MediaService
                 _session.TimelinePropertiesChanged -= OnTimeline;
             }
             _session = _mgr?.GetCurrentSession();
-            if (_session == null) { Title = Artist = ""; IsPlaying = false; Changed?.Invoke(); return; }
+            if (_session == null) { Title = Artist = ""; Cover = null; IsPlaying = false; Changed?.Invoke(); return; }
             Player = _session.SourceAppUserModelId ?? "";
             _session.MediaPropertiesChanged += OnProps;
             _session.PlaybackInfoChanged += OnPlayback;
@@ -53,14 +53,21 @@ public class MediaService
         catch (Exception ex) { AppSettings.Log("SMTC attach: " + ex.Message); }
     }
 
+    int _artRequest;
+
     async void OnProps(GlobalSystemMediaTransportControlsSession s, object a)
     {
         try
         {
-            var p = await _session.TryGetMediaPropertiesAsync();
+            var session = _session;
+            if (session == null || (s != null && s != session)) return;
+            int request = Interlocked.Increment(ref _artRequest);
+            var p = await session.TryGetMediaPropertiesAsync();
+            var cover = await LoadThumb(p.Thumbnail);
+            if (session != _session || request != Volatile.Read(ref _artRequest)) return;
             bool changed = p.Title != Title || p.Artist != Artist;
             Title = p.Title ?? ""; Artist = p.Artist ?? ""; Album = p.AlbumTitle ?? "";
-            Cover = await LoadThumb(p.Thumbnail);
+            Cover = cover;
             Changed?.Invoke();
             if (changed) TrackChanged?.Invoke();
         }

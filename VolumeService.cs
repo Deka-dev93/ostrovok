@@ -21,6 +21,24 @@ public class VolumeService
         catch { return null; }
     }
 
+    long _nextMeterRefresh;
+    public double OutputPeak
+    {
+        get
+        {
+            try
+            {
+                if (Environment.TickCount64 >= _nextMeterRefresh)
+                {
+                    _nextMeterRefresh = Environment.TickCount64 + 1500;
+                    Dev();
+                }
+                return _dev?.AudioMeterInformation.MasterPeakValue ?? 0;
+            }
+            catch { return 0; }
+        }
+    }
+
     public double Level
     {
         get { try { return Dev()?.AudioEndpointVolume.MasterVolumeLevelScalar ?? 0; } catch { return 0; } }

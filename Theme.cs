@@ -54,6 +54,7 @@ public static class Theme
         r["FgDim"] = B(dark ? "#FFB4B4BA" : "#FF5E5E64");
         r["Fg3"] = B(dark ? "#FF7C7C84" : "#FF98989E");
         r["TrackBg"] = B(dark ? "#38FFFFFF" : "#1E000000");
+        r["ScrollThumb"] = B(dark ? "#FF4A4A52" : "#FF9B9BA3");
         r["ChipBg"] = B(dark ? "#26FFFFFF" : "#12000000");
         r["PlayBg"] = B(dark ? "#FFFFFFFF" : "#FF1C1C1E");
         r["PlayFg"] = B(dark ? "#FF000000" : "#FFFFFFFF");

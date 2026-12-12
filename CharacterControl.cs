@@ -9,7 +9,7 @@ public enum Mood { Normal, Love, Angry, Surprised, Sad, Dizzy, Laugh, Cool }
 /// <summary>
 /// Маленький персонаж, который живёт в пилюле.
 /// Движение (взгляд, дыхание, танец, моргание, «хлопок» при эмоции) считается плавно на каждом кадре экрана,
-/// а контур дрожит «от руки» с частотой 12 кадров/с — это и есть рисованный стиль.
+/// а контур дрожит «от руки» с частотой 30 кадров/с — это и есть рисованный стиль.
 /// </summary>
 public class CharacterControl : FrameworkElement
 {
@@ -18,7 +18,7 @@ public class CharacterControl : FrameworkElement
         "Fox", "Cat", "Bear", "Ghost", "Robot", "Spark", "Slime", "Frog",
         "Snowman", "Santa", "Bullfinch", "Gingerbread", "Reindeer",
         "Bunny", "Panda", "Penguin", "Owl", "Axolotl", "Mushroom", "Cloud", "Whale", "Dragon",
-        "Corgi", "Raccoon", "Unicorn", "Bee", "Turtle", "Octopus", "Planet", "Chameleon"
+        "Corgi", "Raccoon", "Unicorn", "Bee", "Turtle", "Octopus", "Planet", "Chameleon", "Eyes"
     };
 
     string _kind = "Fox";
@@ -29,12 +29,14 @@ public class CharacterControl : FrameworkElement
         {
             if (_kind == value) return;
             _kind = value; _palKind = null;
+            _geo.Clear(); _geoFrame = -1;
             System.Windows.Media.RenderOptions.SetEdgeMode(this, EdgeMode.Unspecified);
+            InvalidateVisual(); WakeAnimation();
         }
     }
     bool _dancing, _sleeping, _thinking, _loaded;
     double _lookX, _lookY;
-    readonly DispatcherTimer _animation = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _animation = new() { Interval = TimeSpan.FromMilliseconds(16) };
     readonly DispatcherTimer _blinkSchedule = new();
     public bool IdleBlink { get; set; } = true;
     public bool Dancing { get => _dancing; set { if (_dancing == value) return; _dancing = value; WakeAnimation(); } }
@@ -50,7 +52,7 @@ public class CharacterControl : FrameworkElement
     // время и «рисованные» кадры
     DateTime _last = DateTime.Now;
     double _time, _acc;
-    int _frame;                       // 12 к/с — только для дрожания контура
+    int _frame;                       // 30 к/с — только для мягкого движения контура
 
     // плавные состояния
     double _lx, _ly;                  // сглаженный взгляд
@@ -127,7 +129,7 @@ public class CharacterControl : FrameworkElement
 
         _time += dt;
         _acc += dt;
-        while (_acc >= 1.0 / 12) { _acc -= 1.0 / 12; _frame++; }
+        while (_acc >= 1.0 / 30) { _acc -= 1.0 / 30; _frame++; }
 
         if (_mood != Mood.Normal && now > _moodUntil) _mood = Mood.Normal;
 
@@ -290,7 +292,18 @@ public class CharacterControl : FrameworkElement
             "Chameleon" => (C("#74D2A5"), C("#28634C")),
             _ => (C("#FF9B4A"), C("#8F4A12")),
         };
-        _body = new SolidColorBrush(body); _body.Freeze();
+        _body = new RadialGradientBrush
+        {
+            Center = new Point(0.38, 0.3), GradientOrigin = new Point(0.3, 0.2),
+            RadiusX = 0.82, RadiusY = 0.86,
+            GradientStops = new GradientStopCollection
+            {
+                new(Color.Add(body * 0.62f, Colors.White * 0.38f), 0),
+                new(body, 0.58),
+                new(Color.Add(body * 0.64f, dark * 0.36f), 1)
+            }
+        };
+        _body.Freeze();
         _ink = new SolidColorBrush(dark); _ink.Freeze();
         _pen = new Pen(_ink, 2.6) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         _thin = new Pen(_ink, 2.4) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
@@ -371,6 +384,7 @@ public class CharacterControl : FrameworkElement
 
         if (Kind == "Spark") DrawSpark(dc);
         else DrawHead(dc);
+        DrawMarkings(dc);
         DrawFace(dc);
         DrawFront(dc);
 
@@ -383,8 +397,81 @@ public class CharacterControl : FrameworkElement
         dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
     }
 
+    static void Detail(DrawingContext dc, string color, string path, double stroke = 0)
+    {
+        var shape = Shape(path, () => Geometry.Parse(path));
+        if (stroke > 0) dc.DrawGeometry(null, Pn(color, stroke), shape);
+        else dc.DrawGeometry(Br(color), null, shape);
+    }
+
+    void DrawMarkings(DrawingContext dc)
+    {
+        switch (Kind)
+        {
+            case "Fox":
+                Detail(dc, "#94402D", "M21,30 L24,14 37,27 Z M79,30 L76,14 63,27 Z");
+                Detail(dc, "#FFF2D7", "M16,57 Q31,53 50,64 Q69,53 84,57 Q80,82 50,87 Q20,82 16,57Z");
+                Detail(dc, "#FFD38F", "M39,31 Q50,26 61,31 L50,43Z");
+                break;
+            case "Cat":
+                Detail(dc, "#FFBABC", "M27,37 L28,25 38,32 Z M73,37 L72,25 62,32Z");
+                Detail(dc, "#52475D", "M31,56 L23,54 M31,59 L24,61 M69,56 L77,54 M69,59 L76,61", 1.7);
+                break;
+            case "Robot":
+                dc.DrawRoundedRectangle(Br("#162C4F"), Pn("#D0F9FF",2), new Rect(21,36,58,37), 14,14);
+                Detail(dc, "#BAF4FF", "M30,44 Q33,40 42,41", 2);
+                Detail(dc, "#31628D", "M42,79 H58", 3);
+                break;
+            case "Owl":
+                Detail(dc, "#F6D596", "M34,73 l5,4 5,-4 M46,80 l5,4 5,-4 M58,73 l5,4 5,-4", 2.8);
+                break;
+            case "Axolotl":
+                Detail(dc, "#FFF0EB", "M40,39 Q50,34 60,39", 3);
+                break;
+            case "Whale":
+                Detail(dc, "#94E7FF", "M42,28 C39,8 23,23 29,14 Q40,4 44,22 Q50,3 59,12 C65,20 49,13 46,28Z");
+                break;
+            case "Dragon":
+                Detail(dc, "#FFE495", "M27,34 L20,15 38,29Z M73,34 L80,15 62,29Z");
+                dc.DrawEllipse(Br("#C0EDAE"), null, new Point(50,67),18,10);
+                Detail(dc, "#468258", "M44,63 v2 M56,63 v2", 3);
+                break;
+            case "Corgi":
+                Detail(dc, "#BC6851", "M23,44 L25,24 Q32,28 35,38 Z M77,44 L75,24 Q68,28 65,38Z");
+                Detail(dc, "#FFF0D7", "M45,36 Q50,33 55,36 L59,59 H41Z");
+                break;
+            case "Raccoon":
+                Detail(dc, "#FFF6E7", "M26,43 Q34,36 42,42 M58,42 Q66,36 74,43", 3.5);
+                dc.DrawEllipse(Br("#FFF6E7"),null,new Point(50,69),16,10);
+                break;
+            case "Unicorn":
+                Detail(dc, "#B77CE0", "M22,51 Q24,24 48,28 Q76,25 78,47 Q65,35 53,41 Q33,51 35,39Z");
+                Detail(dc, "#FFBCD9", "M27,40 Q37,21 62,33 Q44,32 27,40Z");
+                Detail(dc, "#D38D4D", "M47,19 L53,16 M46,25 L55,21", 1.8);
+                break;
+            case "Planet":
+                Detail(dc, "#E4C6FF", "M12,59 C13,84 88,78 88,58", 6);
+                Detail(dc, "#FFEB9A", "M76,12 L79,21 87,24 79,27 76,36 73,27 65,24 73,21Z");
+                break;
+            case "Turtle":
+                Detail(dc, "#427B59", "M50,47 L65,56 61,72 39,72 35,56Z M35,56 L25,53 M65,56 L75,53 M39,72 L32,81 M61,72 L68,81", 3);
+                break;
+            case "Chameleon":
+                Detail(dc, "#F9DB72", "M32,40 L38,35 43,44Z M44,36 L50,27 56,36Z M57,44 L62,35 68,40Z");
+                break;
+            case "Octopus":
+                Detail(dc, "#FFD8F4", "M29,38 Q32,30 42,28", 4);
+                break;
+            case "Cloud":
+                Detail(dc, "#FFC96E", "M69,38 Q83,17 92,41 Q93,51 84,56 Q80,42 69,38Z");
+                Detail(dc, "#FFE39A", "M78,21 L79,16 M90,27 L94,23 M95,39 L98,39", 3);
+                break;
+        }
+    }
+
     void DrawHead(DrawingContext dc)
     {
+        if (Kind == "Eyes") return;
         if (DrawAdditionalCharacter(dc)) return;
         switch (Kind)
         {
@@ -438,9 +525,10 @@ public class CharacterControl : FrameworkElement
                     return;
                 }
             case "Robot":
-                dc.DrawLine(_pen, new Point(50, 20), new Point(50, 8));
+                dc.DrawLine(_pen, new Point(50, 28), new Point(50, 8));
                 dc.DrawEllipse(new SolidColorBrush(C("#FF6B6B")), _pen, new Point(50, 7), 3.5, 3.5);
-                dc.DrawGeometry(_body, _pen, Poly(true, (14, 30), (86, 30), (86, 88), (14, 88)));
+                dc.DrawRoundedRectangle(Br("#558CC4"), _pen, new Rect(7,44,86,24), 9,9);
+                dc.DrawRoundedRectangle(_body, _pen, new Rect(14,26,72,61), 18,18);
                 return;
             case "Frog":
                 {
@@ -529,7 +617,8 @@ public class CharacterControl : FrameworkElement
                 dc.DrawEllipse(Br("#F3B7C7"), null, new Point(38, 22), 4, 14); dc.DrawEllipse(Br("#F3B7C7"), null, new Point(62, 22), 4, 14);
                 dc.DrawEllipse(_body, _pen, new Point(50, 60), 34, 30); dc.DrawEllipse(Br("#FFF9F8"), null, new Point(50, 78), 19, 10); return true;
             case "Panda":
-                dc.DrawEllipse(_body, _pen, new Point(27, 31), 13, 13); dc.DrawEllipse(_body, _pen, new Point(73, 31), 13, 13);
+                dc.DrawEllipse(_ink, Pn("#808093", 2), new Point(27, 31), 13, 13);
+                dc.DrawEllipse(_ink, Pn("#808093", 2), new Point(73, 31), 13, 13);
                 dc.DrawEllipse(_body, _pen, new Point(50, 58), 35, 32);
                 dc.DrawEllipse(Br("#292931"), null, new Point(37, 52), 10, 12); dc.DrawEllipse(Br("#292931"), null, new Point(63, 52), 10, 12);
                 dc.DrawEllipse(Br("#FFFFFF"), null, new Point(50, 77), 20, 12); return true;
@@ -553,8 +642,8 @@ public class CharacterControl : FrameworkElement
                 foreach(var pt in new[]{new Point(34,31),new Point(52,23),new Point(68,34),new Point(49,43)}) dc.DrawEllipse(Brushes.White,null,pt,4,3);
                 return true;
             case "Cloud":
-                var cloud=Union(El(31,60,18,18),El(45,48,20,24),El(64,57,20,19),El(76,67,13,12),El(26,69,12,10));
-                dc.DrawGeometry(_body,_pen,cloud); dc.DrawEllipse(Br("#C8E6FF"),null,new Point(50,80),20,7); return true;
+                var cloud=Union(El(31,60,18,18),El(45,48,20,24),El(64,57,20,19),El(76,67,13,12),El(26,69,12,10), El(50,69,27,13));
+                dc.DrawGeometry(_body,_pen,cloud);  return true;
             case "Whale":
                 dc.DrawGeometry(_body,_pen,Geometry.Parse("M 15,59 C 16,37 33,26 53,29 C 73,31 84,46 82,64 C 80,84 65,92 46,89 C 29,87 17,76 15,59 Z"));
                 dc.DrawGeometry(_body,_pen,Geometry.Parse("M 73,57 C 86,47 89,39 91,32 C 97,46 94,56 84,62 C 94,66 96,75 92,84 C 87,76 82,71 76,70 Z"));
@@ -579,23 +668,23 @@ public class CharacterControl : FrameworkElement
                 dc.DrawGeometry(Br("#B881E3"),null,Geometry.Parse("M 75,44 Q 84,27 67,23 Q 56,21 54,35 Z"));
                 dc.DrawGeometry(Br("#F8D56A"),_pen,Geometry.Parse("M 44,31 L 50,5 L 57,32 Z")); return true;
             case "Bee":
-                dc.DrawEllipse(Br("#D8F4FF"),_pen,new Point(34,39),17,12); dc.DrawEllipse(Br("#D8F4FF"),_pen,new Point(66,39),17,12);
+                dc.DrawEllipse(Br("#D8F4FF"),_pen,new Point(24,43),17,14); dc.DrawEllipse(Br("#D8F4FF"),_pen,new Point(76,43),17,14);
                 dc.DrawEllipse(_body,_pen,new Point(50,62),26,34);
-                dc.DrawGeometry(Br("#3D3324"),null,Geometry.Parse("M 27,50 Q 50,56 73,50 L 75,58 Q 50,65 25,58 Z"));
-                dc.DrawGeometry(Br("#3D3324"),null,Geometry.Parse("M 25,68 Q 50,74 75,68 L 74,77 Q 50,82 26,77 Z"));
-                dc.DrawLine(_pen,new Point(42,31),new Point(37,18)); dc.DrawLine(_pen,new Point(58,31),new Point(63,18));
-                dc.DrawEllipse(Br("#333333"),null,new Point(37,17),3,3); dc.DrawEllipse(Br("#333333"),null,new Point(63,17),3,3); return true;
+                dc.DrawGeometry(Br("#3D3324"),null,Geometry.Parse("M 24,62 Q 50,69 76,62 L 75,70 Q 50,77 25,70 Z"));
+                dc.DrawGeometry(Br("#3D3324"),null,Geometry.Parse("M 27,77 Q 50,83 73,77 L 69,85 Q 50,91 31,85 Z"));
+                Detail(dc, "#D6A352", "M42,31 L37,18 M58,31 L63,18", 2.8);
+                dc.DrawEllipse(Br("#FFD378"),null,new Point(37,17),3,3); dc.DrawEllipse(Br("#FFD378"),null,new Point(63,17),3,3); return true;
             case "Turtle":
                 dc.DrawEllipse(Br("#679B53"),_pen,new Point(50,65),30,25);
                 dc.DrawEllipse(_body,_pen,new Point(50,58),24,21);
                 dc.DrawGeometry(Br("#A8D98A"),null,Geometry.Parse("M 35,51 Q 50,36 65,51 L 63,68 Q 50,78 37,68 Z"));
-                dc.DrawEllipse(_body,_pen,new Point(50,27),17,16); dc.DrawEllipse(_body,_pen,new Point(25,85),10,7); dc.DrawEllipse(_body,_pen,new Point(75,85),10,7); return true;
+                dc.DrawEllipse(_body,_pen,new Point(50,27),20,17); dc.DrawEllipse(_body,_pen,new Point(25,85),10,7); dc.DrawEllipse(_body,_pen,new Point(75,85),10,7); return true;
             case "Octopus":
                 for(int i=0;i<5;i++){double x=24+i*13; string tentacle=string.Format(System.Globalization.CultureInfo.InvariantCulture,"M {0},69 C {1},82 {2},92 {3},91",x,x-9,x-3,x+3); dc.DrawGeometry(null,new Pen(_body,7){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},Geometry.Parse(tentacle));}
                 dc.DrawEllipse(_body,_pen,new Point(50,49),31,31); return true;
             case "Planet":
                 dc.DrawGeometry(null,new Pen(Br("#D9B7FF"),7),Geometry.Parse("M 12,58 C 20,35 80,35 88,58 C 80,81 20,81 12,58 Z"));
-                dc.DrawEllipse(_body,_pen,new Point(50,57),27,27); dc.DrawEllipse(Br("#B9C9FF"),null,new Point(42,47),6,4); return true;
+                dc.DrawEllipse(_body,_pen,new Point(50,57),27,27); dc.DrawEllipse(Br("#B9C9FF"),null,new Point(42,37),6,3); return true;
             case "Chameleon":
                 dc.DrawEllipse(_body,_pen,new Point(49,60),32,27);
                 dc.DrawGeometry(null,new Pen(_body,6){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},Geometry.Parse("M 25,66 C 5,60 8,86 24,83 C 35,81 32,69 23,72"));
@@ -697,7 +786,12 @@ public class CharacterControl : FrameworkElement
     Face Spec() => Kind switch
     {
         "Spark" => new Face { Cx = 50, Ex = 6, Ey = 53, My = 64, Er = 4.6, Mw = 7 },
-        "Robot" => new Face { Cx = 50, Ex = 13, Ey = 55, My = 68, Er = 4.6, Mw = 7 },
+        "Robot" => new Face { Cx = 50, Ex = 13, Ey = 52, My = 62, Er = 5, Mw = 5, Arc = true },
+        "Mushroom" => new Face { Cx = 50, Ex = 8, Ey = 66, My = 76, Er = 3.6, Mw = 4, Arc = true },
+        "Turtle" => new Face { Cx = 50, Ex = 7, Ey = 25, My = 33, Er = 3.6, Mw = 4, Arc = true },
+        "Bee" => new Face { Cx = 50, Ex = 11, Ey = 46, My = 56, Er = 4.6, Mw = 5, Arc = true },
+        "Planet" or "Octopus" => new Face { Cx = 50, Ex = 12, Ey = 48, My = 59, Er = 5, Mw = 5, Arc = true },
+        "Cloud" => new Face { Cx = 50, Ex = 12, Ey = 56, My = 65, Er = 4, Mw = 5, Arc = true },
         "Frog" => new Face { Cx = 51, Ex = 21, Ey = 25.5, My = 31, Er = 5.2, Mw = 4.5 },
         "Cat" => new Face { Cx = 50, Ex = 11, Ey = 52, My = 57, Er = 2.5, Mw = 4.5 },
         "Bear" => new Face { Cx = 50, Ex = 8.5, Ey = 43, My = 51.5, Er = 2.7, Mw = 3.2 },
@@ -708,9 +802,18 @@ public class CharacterControl : FrameworkElement
 
     void DrawFace(DrawingContext dc)
     {
+        if (Kind == "Eyes") { DrawEyesOnly(dc); return; }
         var f = Spec();
         double cx = f.Cx, ex = f.Ex, ey = f.Ey;
-        double lx = _lx * 3, ly = _ly * 2.2;
+        double lx = _lx * 2.5, ly = _ly * 2;
+        if (Kind is "Panda" or "Corgi" or "Bunny" or "Fox" or "Raccoon")
+            dc.DrawEllipse(Br("#392331"), null, new Point(50,62),4.4,3);
+        if (Kind is "Bunny" or "Axolotl" or "Cloud" or "Unicorn" or "Panda" or "Octopus" or "Bee")
+        {
+            double cheek = ex + 6;
+            dc.DrawEllipse(Br("#A8FF8393"), null, new Point(cx-cheek,ey+7),4.5,2.7);
+            dc.DrawEllipse(Br("#A8FF8393"), null, new Point(cx+cheek,ey+7),4.5,2.7);
+        }
         Brush ink = _ink;
         Pen thin = _thin;
 
@@ -759,7 +862,9 @@ public class CharacterControl : FrameworkElement
                     foreach (var s in new[] { -1, 1 })
                     {
                         var c = new Point(cx + s * ex + lx * (f.Er / 4.6 + 0.3), ey + ly * (f.Er / 4.6 + 0.3));
-                        if (f.Glow)
+                        if (Kind == "Robot")
+                            dc.DrawRoundedRectangle(Br("#8BF6FF"), null, new Rect(c.X-4,c.Y-h,8,h*2),4,4);
+                        else if (f.Glow)
                         {
                             // светящиеся глаза слайма
                             dc.DrawEllipse(Br("#40FFF6B0"), null, c, rx * 1.35, Math.Max(0.6, h * 1.35));
@@ -772,16 +877,24 @@ public class CharacterControl : FrameworkElement
                         }
                         else
                         {
+                            if (lid < 0.5 && f.Er >= 3.5)
+                                dc.DrawEllipse(Br("#FFF9F7FF"), Pn("#80352C3D", 0.8), c, rx * 1.12, h * 1.12);
                             dc.DrawEllipse(ink, null, c, rx, h);
-                            if (lid < 0.5 && f.Er >= 3.5) dc.DrawEllipse(Brushes.White, null, new Point(c.X + 1.3, c.Y - 1.5), 1.4, 1.4);
-                            else if (lid < 0.5 && f.Er >= 2.5) dc.DrawEllipse(Brushes.White, null, new Point(c.X + 0.8, c.Y - 0.9), 0.8, 0.8);
+                            if (lid < 0.5 && f.Er >= 3.5)
+                            {
+                                dc.DrawEllipse(Br("#FF17131D"), null, new Point(c.X - 0.4, c.Y + 0.3), rx * 0.52, h * 0.68);
+                                dc.DrawEllipse(Brushes.White, null, new Point(c.X + 1.3, c.Y - 1.5), 1.4, 1.4);
+                                dc.DrawEllipse(Br("#CCFFFFFF"), null, new Point(c.X - 1.15, c.Y + 0.9), 0.65, 0.65);
+                            }
+                            else if (lid < 0.5 && f.Er >= 2.5)
+                                dc.DrawEllipse(Brushes.White, null, new Point(c.X + 0.8, c.Y - 0.9), 0.8, 0.8);
                         }
                     }
                     break;
                 }
         }
 
-        // ── брови ──
+    // ── брови ──
         if (_mood == Mood.Angry)
         {
             dc.DrawLine(thin, new Point(cx - ex - 7, ey - 9), new Point(cx - ex + 6, ey - 5));
@@ -796,6 +909,8 @@ public class CharacterControl : FrameworkElement
             dc.DrawEllipse(new SolidColorBrush(C("#5AB6FF")), null, new Point(cx + ex + 4, ey + 6 + tear), 2, 3);
         }
 
+        if (Kind is "Penguin" or "Owl" or "Bullfinch" && _mood == Mood.Normal) return;
+        if (Kind == "Robot") thin = Pn("#8BF6FF", 2);
         // ── рот ──
         double my = f.My, mw = f.Mw, ms = Math.Max(0.6, mw / 7);
         switch (_mood)
@@ -811,6 +926,29 @@ public class CharacterControl : FrameworkElement
                 break;
         }
     }
+
+    void DrawEyesOnly(DrawingContext dc)
+    {
+        double blink = _blinkT >= 0 ? Math.Sin(Math.PI * _blinkT / 0.16) : 0;
+        double lid = Math.Max(blink, _sleep);
+        foreach (int side in new[] { -1, 1 })
+        {
+            double x = 50 + side * 19, y = 52 + _ly * 3;
+            double open = Math.Max(0.04, 1 - lid);
+            dc.DrawEllipse(Br("#FFF8F5FF"), Pn("#20182B", 3.2), new Point(x, y), 13, 14 * open);
+            if (open > 0.15)
+            {
+                double ix = x + _lx * 4;
+                dc.DrawEllipse(Br("#FF32243F"), null, new Point(ix, y + 1), 6.2, 8 * open);
+                dc.DrawEllipse(Brushes.White, null, new Point(ix + 2, y - 2), 2.1, 2.5 * open);
+                dc.DrawEllipse(Br("#D9FFFFFF"), null, new Point(ix - 2, y + 3), 0.9, 1.1 * open);
+            }
+            else dc.DrawLine(Pn("#20182B", 2.7), new Point(x - 9, y), new Point(x + 9, y));
+        }
+        dc.DrawEllipse(Br("#70F28AA8"), null, new Point(20, 72), 5, 2.2);
+        dc.DrawEllipse(Br("#70F28AA8"), null, new Point(80, 72), 5, 2.2);
+    }
+
     void DrawHeart(DrawingContext dc, double cx, double cy, double s)
     {
         s *= 1 + 0.12 * Math.Sin(_time * 14);       // сердцебиение

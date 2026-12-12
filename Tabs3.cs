@@ -150,7 +150,7 @@ public class SettingsTab : TabPage
         ["Snowman"] = "Снеговик", ["Santa"] = "Дед Мороз", ["Bullfinch"] = "Снегирь", ["Gingerbread"] = "Пряник", ["Reindeer"] = "Олень",
         ["Bunny"] = "Зайчик", ["Panda"] = "Панда", ["Penguin"] = "Пингвин", ["Owl"] = "Сова", ["Axolotl"] = "Аксолотль", ["Mushroom"] = "Гриб",
         ["Cloud"] = "Облачко", ["Whale"] = "Кит", ["Dragon"] = "Дракон", ["Corgi"] = "Корги", ["Raccoon"] = "Енот", ["Unicorn"] = "Единорог",
-        ["Bee"] = "Пчела", ["Turtle"] = "Черепаха", ["Octopus"] = "Осьминог", ["Planet"] = "Планета", ["Chameleon"] = "Хамелеон"
+        ["Bee"] = "Пчела", ["Turtle"] = "Черепаха", ["Octopus"] = "Осьминог", ["Planet"] = "Планета", ["Chameleon"] = "Хамелеон", ["Eyes"] = "Глазки"
     };
 
     public SettingsTab(MainWindow win, string section = null)
@@ -184,7 +184,7 @@ public class SettingsTab : TabPage
             foreach (var k in CharacterControl.Kinds)
             {
                 var kind = k;
-                var cc = new CharacterControl { Kind = kind, Width = 52, Height = 52, IsHitTestVisible = false };
+                var cc = new CharacterControl { Kind = kind, Width = 52, Height = 52, IsHitTestVisible = false, IdleBlink = false };
                 var sp = new StackPanel { Width = 74 };
                 sp.Children.Add(cc);
                 var t = UI.Text(KindNames.TryGetValue(kind, out var n2) ? n2 : kind, 11); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 3, 0, 0);
