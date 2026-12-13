@@ -40,6 +40,8 @@ public class AppSettings
     public bool PopSystem { get; set; } = true;
     public bool OpenOnClick { get; set; } = false;
     public bool EdgeMode { get; set; } = false;
+    public string MusicSource { get; set; } = "";
+    public bool MusicSessionOnly { get; set; }
     public bool ShowLyricsInPill { get; set; } = true;
     public bool HideInFullscreen { get; set; } = true;
     public bool Autostart { get; set; } = false;

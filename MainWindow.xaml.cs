@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -150,6 +150,8 @@ public partial class MainWindow : Window
         UpdateLiquidTarget();
         bool playWave = LiquidEdge.CompactMode && Hub.Media.IsPlaying;
         bool edgeAnimating = LiquidEdge.Advance(dt, playWave);
+        if (!_open && CompactRight.Content == _eq)
+            edgeAnimating |= _eq.Advance(dt, Hub.Media.IsPlaying);
         if (_w.Settled && _h.Settled && _y.Settled && _r.Settled)
         {
             if (Expanded.CacheMode != null) Expanded.CacheMode = null;   // анимация закончилась — кэш не нужен, текст чёткий
@@ -180,7 +182,8 @@ public partial class MainWindow : Window
         LiquidEdge.RevealPull = _open ? _revealDepth * (1 - Smooth(reveal)) : 0;
         ApplyShape();
 
-        double t = Math.Clamp((_w.Value - CompactW) / (ExpW - CompactW), 0, 1);
+        // Ширина меняется и без раскрытия (караоке, таймер, уведомления).
+        double t = ExpansionProgress(h);
         double eIn = Smooth((t - 0.30) / 0.70), cOut = 1 - Smooth(t / 0.35);
         Expanded.Opacity = eIn;
         _expScale.ScaleX = _expScale.ScaleY = 0.93 + 0.07 * eIn;
@@ -227,6 +230,10 @@ public partial class MainWindow : Window
         double top = _topBase + _y.Value;
         return (_centerX - _w.Target / 2 - m, top <= 4 ? -2000 : top - m, _centerX + _w.Target / 2 + m, top + _h.Target + m);
     }
+
+    const double NoticeH = 38;
+    static double ExpansionProgress(double height) =>
+        Math.Clamp((height - NoticeH) / (ExpH - NoticeH), 0, 1);
 
     static double Smooth(double x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     readonly ScaleTransform _expScale = new(1, 1);
@@ -285,7 +292,7 @@ public partial class MainWindow : Window
         {
             Activity.Idle => (CompactW, CompactH),
             Activity.Music => (Hub.S.ShowLyricsInPill && Hub.Lyrics.Synced ? 330 : 270, CompactH),
-            Activity.Notice => (340, 38),
+            Activity.Notice => (340, NoticeH),
             Activity.Download => (300, CompactH),
             _ => (240, CompactH),
         };
@@ -346,8 +353,9 @@ public partial class MainWindow : Window
             LiquidEdge.InvalidateVisual();
         }
         var act = CurrentActivity();
+        CompactText.FontWeight = act == Activity.Music && Hub.S.ShowLyricsInPill && Hub.Lyrics.Synced
+            ? FontWeights.SemiBold : FontWeights.Normal;
         var accent = (Brush)Application.Current.Resources["Accent"];
-        _eq.Active = false;
         switch (act)
         {
             case Activity.Notice:
@@ -368,7 +376,6 @@ public partial class MainWindow : Window
                 break;
             case Activity.Music:
                 CompactText.Text = LyricOrTitle();
-                _eq.Active = Hub.Media.IsPlaying;
                 CompactRight.Content = _eq;
                 break;
             default:
@@ -389,7 +396,7 @@ public partial class MainWindow : Window
             if (Math.Abs(_w.Target - w2) > 0.5 || Math.Abs(_h.Target - h2) > 0.5) EnsureFrameLoop();
             _w.Target = w2; _h.Target = h2;
         }
-        if (Hub.Media.IsPlaying && LiquidEdge.CompactMode) EnsureFrameLoop();
+        if (Hub.Media.IsPlaying && (LiquidEdge.CompactMode || !_open && CompactRight.Content == _eq)) EnsureFrameLoop();
     }
 
     public static bool ChatBusy;
@@ -409,7 +416,7 @@ public partial class MainWindow : Window
     void Logic()
     {
         _tick++;
-        if (!_open && CompactRight.Content == _eq) _eq.InvalidateVisual();
+
         UpdateLiquidTarget();
         if (LiquidEdge.IsAnimating || _hoverSince.HasValue) EnsureFrameLoop();
         // курсор в физических пикселях → DIP

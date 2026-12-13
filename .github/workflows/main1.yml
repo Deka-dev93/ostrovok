@@ -20,18 +20,22 @@ jobs:
             single
       - name: Архив для релиза
         if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
-        run: Compress-Archive -Path publish\* -DestinationPath Ostrovok-win-x64.zip
+        run: |
+          Compress-Archive -Path publish\* -DestinationPath Ostrovok-win-x64.zip
+          Compress-Archive -Path Chrome\* -DestinationPath Ostrovok-Chrome.zip
       - name: Релиз на GitHub
         if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
-            Скачайте Ostrovok-win-x64.zip, распакуйте в любую папку и запустите Ostrovok.exe. Устанавливать ничего не нужно, .NET уже внутри.
+            **Для запуска скачайте Ostrovok.exe** и откройте его в Windows x64. .NET уже включён. Если предыдущая версия запущена, закройте её через меню Островка.
 
-            Если Windows покажет окно SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае»: программа не подписана платным сертификатом.
+            В разделе **Музыка → Источник** можно закрепить YouTube Music, Яндекс Музыку или Spotify в Chrome. Стрим в другой вкладке больше не подменит песню. У полосок эквалайзера появилась плавная анимация, а строка караоке сохраняет яркость.
 
-            Что внутри: музыка со словами песен, погода, таймеры, скриншоты с распознаванием и переводом, чат с ИИ, буфер обмена, заметки, календарь с вашим Google Календарём, почта, Telegram, наушники с зарядом, 30 персонажей, жидкий край, сезонные темы, вкладка «Текст» и центр управления, тёмная, светлая и стеклянная темы, настройка вкладок.
+            Расширение встроено в EXE. Выберите сервис с пометкой Chrome и нажмите **Папка расширения**. Отдельная копия доступна в Ostrovok-Chrome.zip. Для настольных плееров расширение не требуется.
+
+            [Установка расширения и выбор источника](https://github.com/Deka-dev93/ostrovok#как-выбрать-источник-музыки)
         run: |
           if ("${{ github.ref }}".StartsWith("refs/tags/")) { $tag = "${{ github.ref_name }}" }
           else { $v = ([xml](Get-Content Ostrovok.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }; $tag = "v$v" }
-          gh release create $tag Ostrovok-win-x64.zip single\Ostrovok.exe --target "${{ github.sha }}" --title "Островок $tag" --notes "$env:NOTES"
+          gh release create $tag single\Ostrovok.exe Ostrovok-win-x64.zip Ostrovok-Chrome.zip --target "${{ github.sha }}" --title "Островок $tag" --notes "$env:NOTES"

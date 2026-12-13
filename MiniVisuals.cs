@@ -7,18 +7,26 @@ namespace Ostrovok.Views;
 public class Equalizer : FrameworkElement
 {
     public Brush MusicTint { get; set; }
-    public bool Active { get; set; }
-    readonly DateTime _t0 = DateTime.Now;
+    double _phase, _gain;
+    public bool Advance(double dt, bool playing)
+    {
+        if (!playing && _gain == 0) return false;
+        _phase += dt;
+        _gain += ((playing ? 1 : 0) - _gain) * (1 - Math.Exp(-dt * (playing ? 18 : 14)));
+        if (!playing && _gain < .01) _gain = 0;
+        InvalidateVisual();
+        return playing || _gain > 0;
+    }
 
     public Equalizer() { Width = 22; Height = 18; }
 
     protected override void OnRender(DrawingContext dc)
     {
-        double t = (DateTime.Now - _t0).TotalSeconds;
+        double t = _phase;
         var brush = MusicTint ?? (Brush)Application.Current.Resources["Accent"];
         for (int i = 0; i < 4; i++)
         {
-            double h = Active ? 4 + 12 * (0.5 + 0.5 * Math.Sin(t * (5 + i * 1.7) + i * 1.3)) : 3;
+            double h = 3 + _gain * (7 + 4.5 * Math.Sin(t * (6 + i * 1.37) + i * 1.6) + 2 * Math.Sin(t * 3.8 + i));
             dc.DrawRoundedRectangle(brush, null, new Rect(i * 5.5, (ActualHeight - h) / 2, 3, h), 1.5, 1.5);
         }
     }

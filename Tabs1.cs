@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -169,6 +169,56 @@ public class MusicTab : TabPage
     static Brush MakePink() { var b = new SolidColorBrush(Color.FromRgb(255, 77, 109)); b.Freeze(); return b; }
     int _lastIdx = -2; string _lyricsKey = "";
 
+    readonly Border _guide, leftTile, lyricsTile;
+    readonly TextBlock _sourceLabel = UI.Text("",12,true);
+    readonly StackPanel _sourceRows = new();
+    readonly Border _chooser;
+    int _refreshId;
+
+    void CloseSources()
+    {
+        ++_refreshId;
+        _chooser.Visibility = Visibility.Collapsed;
+        leftTile.Visibility = Visibility.Visible;
+        Tick();
+    }
+
+    async void OpenSources()
+    {
+        int request = ++_refreshId;
+        _chooser.Visibility = Visibility.Visible;
+        leftTile.Visibility = Visibility.Hidden;
+        _sourceRows.Children.Clear();
+        void Row(string name, string detail, bool selected, Action choose)
+        {
+            var content = new StackPanel();
+            var label = UI.Text((selected ? "✓  " : "") + name, 13,true);
+            if (selected) label.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
+            content.Children.Add(label);
+            if (!string.IsNullOrWhiteSpace(detail)) content.Children.Add(UI.Text(detail,11,false,true));
+            var button = UI.Btn("",()=>{choose();CloseSources();});
+            button.Content = content;
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Margin = new Thickness(0,0,0,5);
+            button.Padding = new Thickness(10,6,10,6);
+            _sourceRows.Children.Add(button);
+        }
+        var media = Hub.Media;
+        void Site(string name, string id) => Row(name + " · Chrome","",media.IsWeb(id),()=>media.SelectMusic(id));
+        Site("YouTube Music","@youtube-music");
+        Site("Яндекс Музыка","@yandex");
+        Site("Spotify","@spotify");
+        Row("Авто · Windows","Активный системный плеер",media.Automatic,media.Auto);
+        var status = UI.Text("Поиск открытых плееров…",11,false,true);
+        _sourceRows.Children.Add(status);
+        var sessions = await media.Sources();
+        if (request!=_refreshId) return;
+        status.Text = sessions.Any(x=>x!=null) ? "Открытые плееры" : "Нет других плееров";
+        status.Margin=new Thickness(2,2,0,6);
+        foreach (var item in sessions)
+            if (item != null) Row(item.Name,item.Detail,item.Selected,item.Choose);
+    }
+
     public MusicTab()
     {
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.75, GridUnitType.Star) });
@@ -216,14 +266,59 @@ public class MusicTab : TabPage
         vr.Children.Add(_vol);
         left.Children.Add(vr);
 
-        var leftTile = UI.Tile(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = left }, 16, 14);
+        leftTile = UI.Tile(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = left }, 16, 14);
         leftTile.Margin = new Thickness(0, 0, 10, 0);
         SetColumn(leftTile, 0); Children.Add(leftTile);
 
         _scroll.Content = _lyrics;
-        var lyricsTile = UI.Tile(_scroll, 16, 14);
+        lyricsTile = UI.Tile(_scroll, 16, 14);
         SetColumn(lyricsTile, 1); Children.Add(lyricsTile);
 
+        var sourceBar = new DockPanel();
+        var sourceButton = UI.Btn("", OpenSources);
+        sourceButton.Margin = new Thickness(0,0,0,8);
+        sourceButton.Padding = new Thickness(10,5,10,5);
+        sourceButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var arrow = UI.Icon("\uE70D",11);
+        DockPanel.SetDock(arrow,Dock.Right);
+        sourceBar.Children.Add(arrow);
+        sourceBar.Children.Add(_sourceLabel);
+        sourceButton.Content = sourceBar;
+        left.Children.Insert(0,sourceButton);
+
+        var header = new DockPanel { Margin = new Thickness(0,0,0,7) };
+        var done = UI.Btn("Назад", CloseSources);
+        DockPanel.SetDock(done,Dock.Right);
+        header.Children.Add(done);
+        header.Children.Add(UI.Text("Источник музыки",15,true));
+        var sources = new DockPanel();
+        DockPanel.SetDock(header,Dock.Top);
+        sources.Children.Add(header);
+        sources.Children.Add(new ScrollViewer { Content=_sourceRows, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
+        _chooser = UI.Tile(sources,14,10);
+        _chooser.Margin = leftTile.Margin;
+        _chooser.Visibility = Visibility.Collapsed;
+        Children.Add(_chooser);
+
+        var guide = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
+        guide.Children.Add(UI.Text("Музыка из Chrome",14,true));
+        var help = UI.Text("1. Откройте папку расширения.\n2. В Chrome откройте chrome://extensions и включите режим разработчика.\n3. Нажмите «Загрузить распакованное расширение» и выберите эту папку.\n4. Обновите вкладку с музыкой.",11.5,false,true);
+        help.TextWrapping=TextWrapping.Wrap;
+        help.TextTrimming=TextTrimming.None;
+        help.Margin=new Thickness(0,6,0,10);
+        guide.Children.Add(help);
+        guide.Children.Add(UI.Btn("Папка расширения",MusicBridge.ShowFolder,true));
+        var copyLink = UI.Btn("Скопировать адрес",()=>{
+            try { Clipboard.SetText("chrome://extensions/"); } catch { }
+        });
+        guide.Children.Add(copyLink);
+        _guide = UI.Tile(new ScrollViewer { Content=guide,VerticalScrollBarVisibility=ScrollBarVisibility.Auto },12,10);
+        SetColumn(_guide,1);
+        Children.Add(_guide);
+        _guide.Visibility=Visibility.Collapsed;
+        Hub.Media.SourcesChanged += () => { if (_chooser.IsVisible) OpenSources(); };
+
+        _vol.ToolTip = "Общая громкость Windows";
         _seek.Format = f => TimerService.Fmt(TimeSpan.FromSeconds(f * Hub.Media.Duration.TotalSeconds));
         _seek.Previewing += f => _pos.Text = TimerService.Fmt(TimeSpan.FromSeconds(f * Hub.Media.Duration.TotalSeconds));
         _seek.Committed += f => Hub.Media.SeekTo(TimeSpan.FromSeconds(f * Hub.Media.Duration.TotalSeconds));
@@ -238,13 +333,16 @@ public class MusicTab : TabPage
         Hub.S.Save();
     }
 
-    public override void OnShown() { _lyricsKey = ""; Tick(); }
+    public override void OnShown() { _lyricsKey = ""; CloseSources(); }
 
     public override void Tick()
     {
         var m = Hub.Media;
-        _title.Text = m.HasSession ? m.Title : "Ничего не играет";
-        _artist.Text = m.Artist; _player.Text = m.Player.Replace(".exe", "");
+        _sourceLabel.Text = "Источник   ·   " + m.SourceLabel;
+        _guide.Visibility = m.WebPlayer && !m.HasSession ? Visibility.Visible : Visibility.Collapsed;
+        lyricsTile.Visibility = _guide.Visibility == Visibility.Visible ? Visibility.Hidden : Visibility.Visible;
+        _title.Text = m.HasSession ? m.Title : m.Waiting;
+        _artist.Text = m.Artist; _player.Text = m.Automatic ? m.Player : "Источник закреплён";
         _cover.Source = m.Cover;
         _play.SetPlaying(m.IsPlaying);
         double dur = m.Duration.TotalSeconds;
