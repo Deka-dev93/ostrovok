@@ -12,7 +12,7 @@ namespace Ostrovok;
 public partial class MainWindow : Window
 {
     // ── размеры ──
-    const double CompactW = 230, CompactH = 36, ExpW = 600, ExpH = 374;
+    const double CompactW = 214, CompactH = 38, ExpW = 600, ExpH = 374;
 
     readonly Spring _w = new(CompactW), _h = new(CompactH), _y = new(-60), _r = new(18);
     readonly CharacterControl _charC = new(), _charE = new();
@@ -291,9 +291,9 @@ public partial class MainWindow : Window
         return a switch
         {
             Activity.Idle => (CompactW, CompactH),
-            Activity.Music => (Hub.S.ShowLyricsInPill && Hub.Lyrics.Synced ? 330 : 270, CompactH),
+            Activity.Music => (Hub.S.ShowLyricsInPill && Hub.Lyrics.Synced ? 370 : 308, CompactH),
             Activity.Notice => (340, NoticeH),
-            Activity.Download => (300, CompactH),
+            Activity.Download => (334, CompactH),
             _ => (240, CompactH),
         };
     }
@@ -353,9 +353,16 @@ public partial class MainWindow : Window
             LiquidEdge.InvalidateVisual();
         }
         var act = CurrentActivity();
+        bool art = act == Activity.Music && cover != null;
+        MiniArt.ImageSource = art ? cover : null;
+        MiniCover.Visibility = art ? Visibility.Visible : Visibility.Collapsed;
+        CompactChar.Visibility = Hub.S.ShowCharacter && !art ? Visibility.Visible : Visibility.Collapsed;
+        ActivityTime.Visibility = act is Activity.Music or Activity.Timer or Activity.Download ? Visibility.Visible : Visibility.Collapsed;
+        ActivityTime.Text = DateTime.Now.ToString("HH:mm");
+        CompactText.SetResourceReference(TextBlock.ForegroundProperty, act == Activity.Timer ? "Accent" : "Fg");
         CompactText.FontWeight = act == Activity.Music && Hub.S.ShowLyricsInPill && Hub.Lyrics.Synced
-            ? FontWeights.SemiBold : FontWeights.Normal;
-        var accent = (Brush)Application.Current.Resources["Accent"];
+            ? FontWeights.SemiBold : FontWeights.Medium;
+
         switch (act)
         {
             case Activity.Notice:
@@ -363,8 +370,8 @@ public partial class MainWindow : Window
                 CompactRight.Content = _rightText; _rightText.Text = "🔔";
                 break;
             case Activity.Download:
-                CompactText.Text = $"{Hub.Downloads.Name}  {Hub.Downloads.SpeedText}";
-                CompactRight.Content = _rightText; _rightText.Text = "⬇";
+                CompactText.Text = Hub.Downloads.Name;
+                CompactRight.Content = _rightText; _rightText.Text = "↓ " + Hub.Downloads.SpeedText;
                 break;
             case Activity.Timer:
                 string label = Hub.Timer.Mode == TimerMode.Pomodoro ? (Hub.Timer.PomodoroBreak ? "Перерыв" : "Фокус")
@@ -629,7 +636,7 @@ public partial class MainWindow : Window
     public void ApplyCharacter()
     {
         _charC.Kind = _charE.Kind = Holiday.EffectiveCharacter;
-        CompactChar.Visibility = Hub.S.ShowCharacter ? Visibility.Visible : Visibility.Collapsed;
+        CompactChar.Visibility = Hub.S.ShowCharacter && MiniCover.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         ExpChar.Visibility = Hub.S.ShowCharacter ? Visibility.Visible : Visibility.Collapsed;
     }
     public void ApplyEdgeMode()
@@ -743,7 +750,7 @@ public partial class MainWindow : Window
 
     static readonly Dictionary<string, string> Glyphs8 = new()
     {
-        ["Главная"] = "\uE80F", ["Музыка"] = "\uE8D6", ["Погода"] = "\uE706", ["Чат"] = "\uE8BD", ["Почта"] = "\uE715", ["Telegram"] = "\uE724",
+        ["Текст"] = "\uE8D2", ["Главная"] = "\uE80F", ["Музыка"] = "\uE8D6", ["Погода"] = "\uE706", ["Чат"] = "\uE8BD", ["Почта"] = "\uE715", ["Telegram"] = "\uE724",
         ["Таймер"] = "\uE916", ["Буфер"] = "\uE77F", ["Полка"] = "\uE8B7", ["Заметки"] = "\uE70F", ["Календарь"] = "\uE787", ["Система"] = "\uE7F8",
     };
     static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
@@ -757,6 +764,12 @@ public partial class MainWindow : Window
         ic.VerticalAlignment = VerticalAlignment.Center;
         ic.SetResourceReference(TextBlock.ForegroundProperty, act ? "Fg" : "FgDim");
         sp.Children.Add(ic);
+        if (act && n == 0)
+        {
+            var title = UI.Text(info.name, 12, true);
+            title.Margin = new Thickness(5,0,0,0);
+            sp.Children.Add(title);
+        }
         if (n > 0)
         {
             var bd = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -782,71 +795,6 @@ public partial class MainWindow : Window
         BarRight.Children.Add(Mk("\uE771", "Стеклянный вид (вкл/выкл)", ToggleGlass));
         BarRight.Children.Add(Mk("\uE713", "Настройки", () => SettingsWindow.ShowIt(this)));
         BarRight.Children.Add(Mk("\uE70E", "Свернуть", () => SetOpen(false), 12));
-    }
-
-    // ───────── шапка: точки страниц (как в Atoll) ─────────
-    bool _iconsShown, _headHooked;
-    readonly DispatcherTimer _iconsHide = new() { Interval = TimeSpan.FromMilliseconds(160) };
-
-    void BuildDots()
-    {
-        DotsRow.Children.Clear();
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            int idx = i;
-            var dot = new Border { Height = 6, Width = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 5, 0), Cursor = Cursors.Hand, ToolTip = _tabs[i].name };
-            dot.PreviewMouseLeftButtonDown += (_, e) => { ShowTab(idx); e.Handled = true; };
-            DotsRow.Children.Add(dot);
-        }
-        if (!_headHooked)
-        {
-            _headHooked = true;
-            TabArea.MouseEnter += (_, _) => { _iconsHide.Stop(); ShowTabIcons(true); };
-            TabArea.MouseLeave += (_, _) => { _iconsHide.Start(); };
-            _iconsHide.Tick += (_, _) => { _iconsHide.Stop(); if (!TabArea.IsMouseOver) ShowTabIcons(false); };
-        }
-    }
-
-    void UpdateDots()
-    {
-        for (int i = 0; i < DotsRow.Children.Count; i++)
-        {
-            var dot = (Border)DotsRow.Children[i];
-            bool on = i == _tabIndex;
-            dot.SetResourceReference(Border.BackgroundProperty, on ? "Fg" : "Fg3");
-            dot.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(on ? 18 : 6, TimeSpan.FromMilliseconds(320))
-            { EasingFunction = new System.Windows.Media.Animation.BackEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut, Amplitude = 0.5 } });
-        }
-        PageTitle.Text = _tabIndex >= 0 && _tabIndex < _tabs.Count ? _tabs[_tabIndex].name : "";
-    }
-
-    /// <summary>Точки «тают» в значки вкладок одна за другой (и обратно): прозрачность и масштаб.</summary>
-    void ShowTabIcons(bool show)
-    {
-        if (_iconsShown == show) return;
-        _iconsShown = show;
-        TabBar.IsHitTestVisible = show;
-        TabBar.Opacity = 1;
-        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-        for (int i = 0; i < _tabBtns.Count; i++)
-        {
-            var b = _tabBtns[i];
-            if (b.RenderTransform is not ScaleTransform st || st.IsFrozen) { st = new ScaleTransform(1, 1); b.RenderTransform = st; b.RenderTransformOrigin = new Point(0.5, 0.5); }
-            int order = show ? i : _tabBtns.Count - 1 - i;
-            var begin = TimeSpan.FromMilliseconds(order * (show ? 16 : 10));
-            var dur = TimeSpan.FromMilliseconds(show ? 300 : 200);
-            b.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 1 : 0, dur) { BeginTime = begin });
-            st.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 1 : 0.55, dur) { BeginTime = begin, EasingFunction = ease });
-            st.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 1 : 0.55, dur) { BeginTime = begin, EasingFunction = ease });
-        }
-        var fade = TimeSpan.FromMilliseconds(220);
-        PageDots.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 0 : 1, fade) { BeginTime = TimeSpan.FromMilliseconds(show ? 0 : 120) });
-        // Во время раскрытия освобождаем справа место, чтобы последняя вкладка не попадала под кнопки.
-        ExpChar.BeginAnimation(OpacityProperty, null);
-        ExpTime.BeginAnimation(OpacityProperty, null);
-        ExpChar.Opacity = ExpTime.Opacity = 1;
-        ExpChar.Visibility = show || !Hub.S.ShowCharacter ? Visibility.Collapsed : Visibility.Visible;
-        ExpTime.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 
     void BuildTabs()
@@ -896,13 +844,12 @@ public partial class MainWindow : Window
         {
             int idx = i;
             var b = new Button { ToolTip = _tabs[i].name, Width = 32, Height = 30, Padding = new Thickness(0), FontSize = 14,
-                                 Style = (Style)Application.Current.FindResource("IconBtn"), Margin = new Thickness(0), Opacity = 0 };
+                                 Style = (Style)Application.Current.FindResource("IconBtn"), Margin = new Thickness(0), Opacity = 1 };
             b.Background = Brushes.Transparent; b.BorderBrush = Brushes.Transparent;
             b.Click += (_, _) => ShowTab(idx);
             TabBar.Children.Add(b); _tabBtns.Add(b);
         }
-        _iconsShown = false; TabBar.IsHitTestVisible = false; PageDots.Opacity = 1;
-        BuildDots();
+
         BuildBarRight();
         int keep = cur == null ? 0 : _tabs.FindIndex(t => t.name == cur);
         _tabIndex = keep < 0 ? 0 : keep;
@@ -912,7 +859,19 @@ public partial class MainWindow : Window
 
     void UpdateBadges()
     {
-        for (int i = 0; i < _tabs.Count && i < _tabBtns.Count; i++) _tabBtns[i].Content = TabContent(i);
+        double remaining = 420;
+        int ordinary = 0;
+        for (int i = 0; i < _tabBtns.Count; i++)
+        {
+            var b = _tabBtns[i];
+            b.Content = TabContent(i);
+            bool badge = (_tabs[i].name == "Почта" && Hub.Mail.TotalUnread > 0)
+                      || (_tabs[i].name == "Telegram" && Hub.Telegram.Unread > 0);
+            if (badge || i == _tabIndex) { b.Width = badge ? 56 : 94; remaining -= b.Width; }
+            else { b.Width = double.NaN; ordinary++; }
+        }
+        foreach (var b in _tabBtns)
+            if (double.IsNaN(b.Width)) b.Width = Math.Min(38, Math.Floor(remaining / Math.Max(1,ordinary)));
     }
 
     TabPage Page(int i)
@@ -939,7 +898,7 @@ public partial class MainWindow : Window
             else { _tabBtns[k].Background = Brushes.Transparent; _tabBtns[k].BorderBrush = Brushes.Transparent; }
         }
         UpdateBadges();
-        UpdateDots();
+
         // мягкое появление страницы: лёгкий сдвиг снизу + проявление
         var tt = new TranslateTransform(0, 10); Host.RenderTransform = tt;
         var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };

@@ -21,27 +21,26 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <ContentControl x:Name="CompactChar" Grid.Column="0" Width="26" Height="26" VerticalAlignment="Center"/>
+                <Border x:Name="MiniCover" Width="26" Height="26" CornerRadius="7" Visibility="Collapsed">
+                    <Border.Background><ImageBrush x:Name="MiniArt" Stretch="UniformToFill"/></Border.Background>
+                </Border>
                 <TextBlock x:Name="CompactText" Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Fg}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource Fg}" FontSize="13" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Center"/>
-                <ContentControl x:Name="CompactRight" Grid.Column="2" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ActivityTime" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FgDim}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <ContentControl x:Name="CompactRight" VerticalAlignment="Center"/>
+                </StackPanel>
             </Grid>
             <!-- Развёрнутый вид -->
             <DockPanel x:Name="Expanded" Width="572" Height="352" Margin="0,12,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
-                <!-- Шапка как в Atoll: точки страниц + название; при наведении точки превращаются в значки вкладок.
-                     Справа — персонаж, часы, кнопки и «свернуть». -->
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,10" Height="34">
                     <Grid x:Name="TabArea" HorizontalAlignment="Left" VerticalAlignment="Center" Background="Transparent" MaxWidth="452" ClipToBounds="True">
-                        <StackPanel x:Name="PageDots" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                            <StackPanel x:Name="DotsRow" Orientation="Horizontal" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="PageTitle" FontSize="13.5" FontWeight="SemiBold" Margin="10,0,0,1" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Fg}"/>
-                        </StackPanel>
-                        <StackPanel x:Name="TabBar" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" ClipToBounds="True"/>
+                        <StackPanel x:Name="TabBar" Orientation="Horizontal" VerticalAlignment="Center" ClipToBounds="True"/>
                     </Grid>
                     <StackPanel x:Name="HeadRight" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <ContentControl x:Name="ExpChar" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="ExpTime" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
+                        <TextBlock x:Name="ExpTime" Visibility="Collapsed" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="{DynamicResource Fg}"/>
                         <StackPanel x:Name="BarRight" Orientation="Horizontal" VerticalAlignment="Center"/>
                     </StackPanel>

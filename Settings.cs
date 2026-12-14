@@ -15,7 +15,7 @@ public class AppSettings
     public string Accent { get; set; } = "#7C5CFF";
     public bool DarkTheme { get; set; } = true;
     public bool Glass { get; set; } = false;
-    public bool BottomFade { get; set; } = true;          // «прозрачный низ» у сплошного острова
+    public bool BottomFade { get; set; } = false;          // «прозрачный низ» у сплошного острова
     public bool ShelfOn { get; set; } = false;
     public int ShelfPort { get; set; } = 0;
     public string ShelfToken { get; set; } = "";
@@ -39,7 +39,7 @@ public class AppSettings
     public bool PopHeadphones { get; set; } = true;
     public bool PopSystem { get; set; } = true;
     public bool OpenOnClick { get; set; } = false;
-    public bool EdgeMode { get; set; } = false;
+    public bool EdgeMode { get; set; } = true;
     public string MusicSource { get; set; } = "";
     public bool MusicSessionOnly { get; set; }
     public bool ShowLyricsInPill { get; set; } = true;

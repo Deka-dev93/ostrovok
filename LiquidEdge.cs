@@ -105,9 +105,10 @@ public sealed class LiquidEdge : FrameworkElement
             double taper = Math.Sin(Math.PI * u);
             double distance = (inset + span * u - center) / 18;
             double tug = 17 * _pull * Math.Exp(-0.5 * distance * distance);
-            double ridge = Math.Pow(0.5 - 0.5 * Math.Cos(24 * Math.PI * u), 1.45);
+            double ridge = 1 - Math.Pow(Math.Abs(Math.Cos(13 * Math.PI * u)), 0.72);
+            ridge *= 0.85 + 0.15 * Math.Cos(6 * Math.PI * u);
             double rest = 0.9 + 0.8 * Math.Sin(4 * Math.PI * u);
-            return taper * (rest * (1 - _musicMix) + tug + ridge * _musicMix * (2 + 13 * Math.Sqrt(_level)));
+            return taper * (rest * (1 - _musicMix) + tug + ridge * _musicMix * (3 + 17 * Math.Sqrt(_level)));
         }
 
         // The outline and its inset highlight share every sample, including the cursor stretch.
@@ -141,7 +142,7 @@ public sealed class LiquidEdge : FrameworkElement
         if (!CompactMode) return;
         var tint = _musicMix > 0.02 ? MusicTint ?? TryFindResource("Accent") as Brush : TryFindResource("FgDim") as Brush;
         tint ??= Brushes.Gray;
-        dc.PushOpacity(0.22 + 0.58 * _musicMix);
+        dc.PushOpacity(0.12 + 0.84 * _musicMix);
         dc.DrawGeometry(null, new Pen(tint, 1.25), highlight);
         dc.Pop();
         if (_dropTime >= 0)

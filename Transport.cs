@@ -73,6 +73,7 @@ public class SeekBar : Grid
     public event Action<double> Previewing;             // во время перетаскивания
     public event Action<double> Committed;              // отпустили мышь — перематываем
 
+    public void Tint(Brush brush) => _fill.Background = brush;
     public SeekBar()
     {
         Height = 22; Background = Brushes.Transparent; Cursor = Cursors.Hand; Margin = new Thickness(0, 4, 0, 0);

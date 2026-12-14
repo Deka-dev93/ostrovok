@@ -58,8 +58,8 @@ public static class Theme
         r["ChipBg"] = B(dark ? "#26FFFFFF" : "#12000000");
         r["PlayBg"] = B(dark ? "#FFFFFFFF" : "#FF1C1C1E");
         r["PlayFg"] = B(dark ? "#FF000000" : "#FFFFFFFF");
-        r["TileStroke"] = dark ? Grad(0.5, 0, 0.5, 1, ("#2AFFFFFF", 0), ("#08FFFFFF", 1)) : Grad(0.5, 0, 0.5, 1, ("#FFFFFFFF", 0), ("#14000000", 1));
-        r["Card"] = dark ? Grad(0.5, 0, 0.5, 1, ("#1EFFFFFF", 0), ("#0CFFFFFF", 1)) : Grad(0.5, 0, 0.5, 1, ("#E8FFFFFF", 0), ("#A8FFFFFF", 1));
+        r["TileStroke"] = dark ? Grad(0.5, 0, 0.5, 1, ("#14FFFFFF", 0), ("#08FFFFFF", 1)) : Grad(0.5, 0, 0.5, 1, ("#FFFFFFFF", 0), ("#14000000", 1));
+        r["Card"] = dark ? Grad(0.5, 0, 0.5, 1, ("#15FFFFFF", 0), ("#10FFFFFF", 1)) : Grad(0.5, 0, 0.5, 1, ("#E8FFFFFF", 0), ("#A8FFFFFF", 1));
         r["CardHover"] = dark ? Grad(0.5, 0, 0.5, 1, ("#30FFFFFF", 0), ("#18FFFFFF", 1)) : B("#FFFFFFFF");
         r["SwitchOn"] = Grad(0.5, 0, 0.5, 1, ("#4AE06F", 0), ("#27C24F", 1));
         if (glass)
@@ -127,7 +127,7 @@ public static class UI
     /// <summary>Большая «плитка» как в Atoll: градиентная заливка, тонкая светлая кромка, радиус 20.</summary>
     public static Border Tile(UIElement child, double padX = 14, double padY = 12)
     {
-        var b = new Border { CornerRadius = new CornerRadius(20), Padding = new Thickness(padX, padY, padX, padY), Child = child, BorderThickness = new Thickness(1) };
+        var b = new Border { CornerRadius = new CornerRadius(15), Padding = new Thickness(padX, padY, padX, padY), Child = child, BorderThickness = new Thickness(1) };
         b.SetResourceReference(Border.BackgroundProperty, "Card");
         b.SetResourceReference(Border.BorderBrushProperty, "TileStroke");
         return b;

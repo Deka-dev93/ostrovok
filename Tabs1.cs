@@ -6,7 +6,7 @@ using Ostrovok.Services;
 
 namespace Ostrovok.Views;
 
-// ═════════════ 🏠 Главная (раскладка и кнопки — по образцу Atoll) ═════════════
+// ═════════════ 🏠 Главная (плеер и быстрые действия) ═════════════
 public class HomeTab : TabPage
 {
     readonly MainWindow _win;
@@ -16,70 +16,89 @@ public class HomeTab : TabPage
     readonly TextBlock _wIcon = UI.Text("", 24), _wTemp = UI.Text("", 19, true), _wDesc = UI.Text("", 11.5, false, true);
     RoundButton _play;
     readonly StackPanel _dock = new() { Orientation = Orientation.Horizontal };
-    string _dockKey = "";
+    string _dockKey;
 
+    readonly SeekBar _seek = new(), _volume = new();
+    readonly TextBlock _elapsed = UI.Text("",11,false,true), _duration = UI.Text("",11,false,true);
+    readonly Border _glow = new() { Height = 86, VerticalAlignment = VerticalAlignment.Top, Opacity = .7 };
+    readonly Button _mute;
     public HomeTab(MainWindow win)
     {
         _win = win;
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        // ── 1. три большие кнопки с цветными кружками ──
-        var r1 = new UniformGrid { Columns = 3, Rows = 1, Margin = new Thickness(-4, -4, -4, 0) };
-        r1.Children.Add(UI.ActionPill("\uE7A8", "Область", "#3FA2FF", "#0A6CFF", ScreenshotWindow.StartRegion));
-        r1.Children.Add(UI.ActionPill("\uE740", "Весь экран", "#9A98FF", "#5E5CE6", FullShot));
-        r1.Children.Add(UI.ActionPill("\uE8D2", "Текст с экрана", "#FFB340", "#FF8A00", ScreenshotWindow.StartOcr));
-        SetRow(r1, 0); Children.Add(r1);
-
-        // ── 2. круглые действия с подписями ──
-        var r2 = new UniformGrid { Columns = 7, Rows = 1, Margin = new Thickness(0, 8, 0, 8) };
-        r2.Children.Add(UI.RoundAction("\uED14", "QR-код", "#32D74B", ScreenshotWindow.StartQr));
-        r2.Children.Add(UI.RoundAction("\uE790", "Пипетка", "#FF6482", ScreenshotWindow.StartPipette));
-        r2.Children.Add(UI.RoundAction("\uE75C", "Чистый текст", "#64D2FF", CleanClipboard));
-        r2.Children.Add(UI.RoundAction("\uE714", "Запись экрана", "#FF453A", () =>
+        RowDefinitions.Add(new RowDefinition());
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(50) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(348) });
+        ColumnDefinitions.Add(new ColumnDefinition());
+        var left = new DockPanel { Margin = new Thickness(0,0,8,0) };
+        Children.Add(left);
+        var audio = new DockPanel();
+        _mute = UI.Btn("", () => Hub.Volume.Muted = !Hub.Volume.Muted);
+        _mute.Width = 32; _mute.Padding = new Thickness(0); _mute.ToolTip = "Включить или выключить звук";
+        audio.Children.Add(_mute);
+        _volume.Margin = new Thickness(6,0,10,0);
+        _volume.Previewing += v => { Hub.Volume.Level = v; if (v>0) Hub.Volume.Muted=false; };
+        _volume.Format = v => $"{v:P0}";
+        var weather = new StackPanel { Orientation = Orientation.Horizontal };
+        _wIcon.FontSize=16; _wTemp.FontSize=13; _wTemp.Margin=new Thickness(5,0,0,0);
+        weather.Children.Add(_wIcon); weather.Children.Add(_wTemp);
+        weather.ToolTip = _wDesc;
+        DockPanel.SetDock(weather,Dock.Right); audio.Children.Add(weather); audio.Children.Add(_volume);
+        var bar = UI.Tile(audio,8,3); bar.Height=38; bar.Margin=new Thickness(0,6,0,0);
+        DockPanel.SetDock(bar,Dock.Bottom); left.Children.Add(bar);
+        var panel = new Grid();
+        panel.Children.Add(_glow);
+        var music = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
+        panel.Children.Add(music);
+        _cover.Width=_cover.Height=76;
+        _cover.Clip=new RectangleGeometry(new Rect(0,0,76,76),12,12);
+        var art=new Grid { Width=76, Height=76, Margin=new Thickness(0,0,0,5) };
+        var fallback=new Border { CornerRadius=new CornerRadius(12), Child=_coverNote };
+        fallback.SetResourceReference(BackgroundProperty,"ChipBg");
+        art.Children.Add(fallback); art.Children.Add(_cover); music.Children.Add(art);
+        _song.TextAlignment=_artist.TextAlignment=TextAlignment.Center;
+        music.Children.Add(_song); music.Children.Add(_artist);
+        _seek.Margin=new Thickness(0);
+        _seek.Committed += v => { if(Hub.Media.Duration>TimeSpan.Zero) Hub.Media.SeekTo(Hub.Media.Duration*v); };
+        _seek.Format = v => TimerService.Fmt(Hub.Media.Duration*v);
+        music.Children.Add(_seek);
+        var row=new Grid();
+        _elapsed.HorizontalAlignment=HorizontalAlignment.Left; _duration.HorizontalAlignment=HorizontalAlignment.Right;
+        row.Children.Add(_elapsed); row.Children.Add(_duration);
+        var controls = new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Center };
+        _play=new RoundButton(Glyphs.Play,32,14,true,Hub.Media.PlayPause);
+        controls.Children.Add(new RoundButton(Glyphs.Prev,30,15,false,Hub.Media.Prev));
+        controls.Children.Add(_play);
+        controls.Children.Add(new RoundButton(Glyphs.Next,30,15,false,Hub.Media.Next));
+        row.Children.Add(controls); music.Children.Add(row);
+        left.Children.Add(UI.Tile(panel,13,5));
+        var actions=new UniformGrid { Columns=2, Rows=5, Margin=new Thickness(-3) };
+        SetColumn(actions,1); Children.Add(actions);
+        void ActionTile(string glyph,string label,Action run)
         {
+            var content=new DockPanel { Width=96 };
+            var icon=UI.Icon(glyph,16,"FgDim"); icon.Margin=new Thickness(1,0,7,0); content.Children.Add(icon);
+            var text=UI.Text(label,label=="Уведомления" ? 10 : 11.5,true); text.TextWrapping=TextWrapping.Wrap; content.Children.Add(text);
+            var btn=new Button { Content=content, Style=(Style)Application.Current.FindResource("TileBtn"),
+                ToolTip=label, Margin=new Thickness(3), Padding=new Thickness(2) };
+            btn.Click+=(_,_)=>run(); actions.Children.Add(btn);
+        }
+        ActionTile("\uE7A8","Область",ScreenshotWindow.StartRegion);
+        ActionTile("\uE740","Весь экран",FullShot);
+        ActionTile("\uE8D2","Текст с экрана",ScreenshotWindow.StartOcr);
+        ActionTile("\uED14","QR-код",ScreenshotWindow.StartQr);
+        ActionTile("\uE790","Пипетка",ScreenshotWindow.StartPipette);
+        ActionTile("\uE75C","Чистый текст",CleanClipboard);
+        ActionTile("\uE714","Ножницы",()=>{
             _win.CloseIsland();
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); }
-            catch { Hub.Notices.Push("Запись", "⏺", "Откройте «Ножницы» (Win+Shift+S) и выберите запись"); }
-        }));
-        r2.Children.Add(UI.RoundAction("\uE756", "Команда", "#C7C7CC", CommandWindow.ShowIt));
-        r2.Children.Add(UI.RoundAction("\uE890", "Значки стола", "#BF5AF2", () => Native.ToggleDesktopIcons()));
-        r2.Children.Add(UI.RoundAction("\uEA8F", "Уведомления", "#FFD60A", NotificationsWindow.ShowIt));
-        SetRow(r2, 1); Children.Add(r2);
-
-        // ── 3. мини-плеер и погода ──
-        var r3 = new Grid();
-        r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.8, GridUnitType.Star) });
-        r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var cb = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, Width = 46, Height = 46, Margin = new Thickness(0, 0, 12, 0) };
-        cb.SetResourceReference(Border.BackgroundProperty, "ChipBg");
-        cb.Child = new Grid { Children = { _coverNote, _cover } };
-        var meta = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        meta.Children.Add(_song); meta.Children.Add(_artist);
-        _play = new RoundButton(Glyphs.Play, 34, 15, false, Hub.Media.PlayPause);
-        var ctr = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        ctr.Children.Add(new RoundButton(Glyphs.Prev, 32, 14, false, Hub.Media.Prev)); ctr.Children.Add(_play); ctr.Children.Add(new RoundButton(Glyphs.Next, 32, 14, false, Hub.Media.Next));
-        var pl = new DockPanel();
-        DockPanel.SetDock(cb, Dock.Left); pl.Children.Add(cb);
-        DockPanel.SetDock(ctr, Dock.Right); pl.Children.Add(ctr);
-        pl.Children.Add(meta);
-        var playerTile = UI.Tile(pl, 10, 8); playerTile.Margin = new Thickness(0, 0, 8, 0);
-        Grid.SetColumn(playerTile, 0); r3.Children.Add(playerTile);
-
-        var wp = new DockPanel();
-        _wIcon.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(_wIcon, Dock.Left); wp.Children.Add(_wIcon);
-        var wt = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; wt.Children.Add(_wTemp); wt.Children.Add(_wDesc);
-        wp.Children.Add(wt);
-        var weatherTile = UI.Tile(wp, 14, 8);
-        Grid.SetColumn(weatherTile, 1); r3.Children.Add(weatherTile);
-        SetRow(r3, 2); Children.Add(r3);
-
-        // ── 4. док приложений одной строкой ──
-        var dockScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _dock, Margin = new Thickness(0, 6, 0, 0) };
-        SetRow(dockScroll, 3); Children.Add(dockScroll);
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-screenclip:"){UseShellExecute=true}); }
+            catch { Hub.Notices.Push("Запись","⏺","Откройте «Ножницы» (Win+Shift+S)"); }
+        });
+        ActionTile("\uE756","Команда",CommandWindow.ShowIt);
+        ActionTile("\uE890","Значки стола",()=>Native.ToggleDesktopIcons());
+        ActionTile("\uEA8F","Уведомления",NotificationsWindow.ShowIt);
+        var dock=UI.Tile(new ScrollViewer { HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled, Content=_dock },8,3);
+        dock.Margin=new Thickness(0,7,0,0); SetRow(dock,1); SetColumnSpan(dock,2); Children.Add(dock);
     }
 
     void FullShot()
@@ -108,25 +127,25 @@ public class HomeTab : TabPage
         foreach (var p in Hub.S.Dock.ToList())
         {
             var path = p;
-            var img = new Image { Width = 20, Height = 20, Source = AppDock.Icon(path) };
+            var img = new Image { Width = 25, Height = 25, Source = AppDock.Icon(path) };
             var b = new Button { Content = img, Style = (Style)Application.Current.FindResource("IconBtn"), Width = 40, Height = 34, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 0),
                                  ToolTip = System.IO.Path.GetFileNameWithoutExtension(path) + "  (правая кнопка — убрать)" };
             if (img.Source == null) b.Content = "▫";
             b.Click += (_, _) => { _win.CloseIsland(); AppDock.Launch(path); };
-            b.MouseRightButtonUp += (_, e) => { Hub.S.Dock.Remove(path); Hub.S.Save(); _dockKey = ""; Tick(); e.Handled = true; };
+            b.MouseRightButtonUp += (_, e) => { Hub.S.Dock.Remove(path); Hub.S.Save(); _dockKey = null; Tick(); e.Handled = true; };
             _dock.Children.Add(b);
         }
         var add = UI.Btn("+", () =>
         {
             var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Программы|*.exe;*.lnk|Все файлы|*.*", Title = "Добавить в док" };
             _win.CloseIsland();
-            if (dlg.ShowDialog() == true && !Hub.S.Dock.Contains(dlg.FileName)) { Hub.S.Dock.Add(dlg.FileName); Hub.S.Save(); _dockKey = ""; }
+            if (dlg.ShowDialog() == true && !Hub.S.Dock.Contains(dlg.FileName)) { Hub.S.Dock.Add(dlg.FileName); Hub.S.Save(); _dockKey = null; }
         });
         add.Width = 40; add.Height = 34; add.Padding = new Thickness(0); add.Margin = new Thickness(0);
         _dock.Children.Add(add);
     }
 
-    public override void OnShown() { _dockKey = ""; Tick(); }
+    public override void OnShown() { _dockKey = null; Tick(); }
 
     public override void Tick()
     {
@@ -139,6 +158,20 @@ public class HomeTab : TabPage
         }
         else { _song.Text = "Ничего не играет"; _artist.Text = "Включите музыку в любом плеере"; _cover.Source = null; }
         _play.SetPlaying(m.IsPlaying);
+        if (!ReferenceEquals(_glow.Tag,_cover.Source) || _glow.Background==null)
+        {
+            _glow.Tag=_cover.Source;
+            var tint = CoverPalette.From(m.Cover) as SolidColorBrush;
+            var c = tint?.Color ?? Theme.AccentColor; _seek.Tint(tint ?? new SolidColorBrush(c)); _glow.Background=new RadialGradientBrush(c, Color.FromArgb(0,c.R,c.G,c.B));
+        }
+        double dur=m.Duration.TotalSeconds;
+        _seek.IsEnabled=dur>0;
+        if (!_seek.Dragging) _seek.Value=dur>0 ? Math.Clamp(m.LivePosition.TotalSeconds/dur,0,1) : 0;
+        _elapsed.Text=dur>0 ? TimerService.Fmt(m.LivePosition) : "";
+        _duration.Text=dur>0 ? TimerService.Fmt(m.Duration) : "";
+        if (!_volume.Dragging) _volume.Value=Hub.Volume.Muted ? 0 : Hub.Volume.Level;
+        if (_mute.Content is not TextBlock) _mute.Content=UI.Icon("",15);
+        ((TextBlock)_mute.Content).Text=Hub.Volume.Muted ? "\uE74F" : "\uE767";
 
         var w = Hub.Weather.Last;
         if (w != null)

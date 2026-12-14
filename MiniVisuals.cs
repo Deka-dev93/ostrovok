@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Ostrovok.Views;
 
-/// <summary>Эквалайзер из четырёх столбиков для пилюли.</summary>
+/// <summary>Эквалайзер из пяти столбиков для пилюли.</summary>
 public class Equalizer : FrameworkElement
 {
     public Brush MusicTint { get; set; }
@@ -18,13 +18,13 @@ public class Equalizer : FrameworkElement
         return playing || _gain > 0;
     }
 
-    public Equalizer() { Width = 22; Height = 18; }
+    public Equalizer() { Width = 26; Height = 20; }
 
     protected override void OnRender(DrawingContext dc)
     {
         double t = _phase;
         var brush = MusicTint ?? (Brush)Application.Current.Resources["Accent"];
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             double h = 3 + _gain * (7 + 4.5 * Math.Sin(t * (6 + i * 1.37) + i * 1.6) + 2 * Math.Sin(t * 3.8 + i));
             dc.DrawRoundedRectangle(brush, null, new Rect(i * 5.5, (ActualHeight - h) / 2, 3, h), 1.5, 1.5);
